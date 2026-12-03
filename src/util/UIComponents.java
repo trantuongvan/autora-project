@@ -97,7 +97,13 @@ public final class UIComponents {
         private int hang = 0;
 
         public CotDoc() {
-            super(new GridBagLayout());
+            super(new GridBagLayout() {
+                // Cột hẹp hơn mong muốn thì chỉ co chiều ngang; mặc định GridBagLayout ép cả chiều cao về tối thiểu làm bảng sụp.
+                @Override
+                protected GridBagLayoutInfo getLayoutInfo(Container cha, int kieu) {
+                    return super.getLayoutInfo(cha, PREFERREDSIZE);
+                }
+            });
             setOpaque(false);
         }
 

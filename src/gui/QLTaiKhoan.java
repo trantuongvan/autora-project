@@ -13,6 +13,8 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellRenderer;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -102,6 +104,16 @@ public class QLTaiKhoan extends JPanel {
         JPanel haiCot = UIComponents.trong(new GridLayout(1, 2, 16, 0));
         haiCot.add(cotTrai);
         haiCot.add(cotPhai);
+        // Dưới 1600 px, hai cột quá hẹp nên cột vai trò và tên nhân viên bị cắt: xếp chồng.
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                boolean hep = getWidth() < 1600;
+                haiCot.setLayout(hep ? new BoxLayout(haiCot, BoxLayout.Y_AXIS) : new GridLayout(1, 2, 16, 0));
+                cotPhai.setBorder(new EmptyBorder(hep ? 16 : 0, 0, 0, 0));
+                haiCot.revalidate();
+            }
+        });
 
         CotDoc noiDung = new CotDoc();
         noiDung.setBorder(new EmptyBorder(24, 24, 24, 24));
