@@ -306,9 +306,9 @@ public class TestKho {
             biChan = true;
         }
         kiem("Không xóa nhân viên giữ tài khoản chủ cuối", biChan);
-        kiem("Chủ cuối vẫn còn nhân viên và tài khoản", 1 == so("SELECT COUNT(*) FROM TaiKhoan WHERE tenDangNhap = 'admin'")
+        kiem("Chủ cuối vẫn còn nhân viên và tài khoản", 1 == so("SELECT COUNT(*) FROM TaiKhoan WHERE tenDangNhap = 'NV0001'")
                 && 1 == so("SELECT COUNT(*) FROM NhanVien WHERE maNV = 'NV0001'"));
-        kiem("Chủ cuối vẫn đăng nhập được", new DangNhap_Dao().xacThuc("admin", "admin123") != null);
+        kiem("Chủ cuối vẫn đăng nhập được", new DangNhap_Dao().xacThuc("NV0001", "123456") != null);
 
         thucThi("INSERT INTO NhanVien (maNV, hoTen, soDienThoai, viTriLamViec) VALUES ('NVK01', N'Chủ thứ hai', '0999000101', N'Chủ cửa hàng')");
         thucThi("INSERT INTO TaiKhoan (tenDangNhap, matKhau, vaiTro, trangThai, maNV) VALUES ('chu.kho', 'x', N'Chủ cửa hàng', 1, 'NVK01')");

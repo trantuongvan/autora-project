@@ -16,13 +16,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.SQLException;
-import java.text.Normalizer;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** Điều phối tạo, sửa, khóa và xóa tài khoản; các quy tắc giữ Chủ cửa hàng cuối cùng nằm trong DAO. */
 public class QLTaiKhoanController {
@@ -39,7 +37,6 @@ public class QLTaiKhoanController {
     /** Cùng thứ tự với bảng tài khoản. */
     private List<TaiKhoan> dsTaiKhoan = new ArrayList<>();
     private TaiKhoan dangSua;
-    private String tenGoiY = "";
     private int phienBanDanhSach;
     private int phienBanNhanVien;
     private boolean daTai;
@@ -220,56 +217,10 @@ public class QLTaiKhoanController {
     private void theoViTriNhanVien() {
         int chon = view.getCboNhanVien().getSelectedIndex();
         if (dangSua == null && chon >= 0 && chon < dsNhanVien.size()) {
-            view.getCboVaiTro().setSelectedItem(dsNhanVien.get(chon).getViTriLamViec());
-            goiYTenDangNhap(dsNhanVien.get(chon));
+            NhanVien nv = dsNhanVien.get(chon);
+            view.getCboVaiTro().setSelectedItem(nv.getViTriLamViec());
+            view.getTxtTenDangNhap().setText(nv.getMaNV());
         }
-    }
-
-    /** Chỉ thay ô tên đăng nhập khi trống hoặc còn đúng giá trị tự gợi ý lần trước, để không đè tên người dùng đã gõ. */
-    private void goiYTenDangNhap(NhanVien nv) {
-        String hienTai = view.getTxtTenDangNhap().getText();
-        if (!hienTai.isEmpty() && !hienTai.equals(tenGoiY)) {
-            return;
-        }
-        try {
-            String goc = taoTenDangNhap(nv.getHoTen());
-            tenGoiY = goc.isEmpty() ? "" : tenDangNhapConTrong(goc);
-            view.getTxtTenDangNhap().setText(tenGoiY);
-        } catch (SQLException ex) {
-            baoLoi("Không thể gợi ý tên đăng nhập.", ex);
-        }
-    }
-
-    /** "Nguyễn Tuấn Vũ" -> "vunt": tên gọi cộng chữ cái đầu các từ còn lại, chữ thường, không dấu. */
-    /** Tên gốc nếu còn trống, nếu không thì thêm số nhỏ nhất từ 2; cắt gốc để không vượt VARCHAR(50). */
-    public static String tenDangNhapConTrong(String goc) throws java.sql.SQLException {
-        java.util.Set<String> daCo = new TaiKhoan_Dao().tenDangNhapBatDauBang(goc);
-        String ung = goc;
-        for (int n = 2; daCo.contains(ung.toLowerCase(Locale.ROOT)); n++) {
-            String duoi = String.valueOf(n);
-            ung = goc.substring(0, Math.min(goc.length(), 50 - duoi.length())) + duoi;
-        }
-        return ung;
-    }
-
-    public static String taoTenDangNhap(String hoTen) {
-        if (hoTen == null) {
-            return "";
-        }
-        String[] tu = Normalizer.normalize(hoTen.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", "").trim().split("\\s+");
-        if (tu[0].isEmpty()) {
-            return "";
-        }
-        StringBuilder ten = new StringBuilder(tu[tu.length - 1]);
-        for (int i = 0; i < tu.length - 1; i++) {
-            ten.append(tu[i].charAt(0));
-        }
-        // Tên đăng nhập cần ít nhất 3 ký tự, ví dụ "An" thành "an01".
-        if (ten.length() < 3) {
-            ten.append("01");
-        }
-        return ten.toString();
     }
 
     // ==========================================================
@@ -284,7 +235,6 @@ public class QLTaiKhoanController {
         dsNhanVien = new ArrayList<>();
         view.getCboNhanVien().removeAllItems();
         view.getTxtTenDangNhap().setText("");
-        tenGoiY = "";
         view.getPwdMatKhau().setText("");
         view.getCboTrangThai().setSelectedItem(TaiKhoan.DANG_HOAT_DONG);
         taiNhanVien();
@@ -333,28 +283,25 @@ public class QLTaiKhoanController {
 
     /** Trả về false khi dữ liệu nhập sai và đã được đánh dấu trên form. */
     private boolean luuMoi(VaiTro vaiTro, boolean hoatDong, String matKhau) throws SQLException {
-        String ten = view.getTxtTenDangNhap().getText();
         int chonNhanVien = view.getCboNhanVien().getSelectedIndex();
         boolean thieu = false;
         if (chonNhanVien < 0 || chonNhanVien >= dsNhanVien.size()) {
             danhDauLoi(view.getCboNhanVien(), view.getLblLoiNhanVien(), "Không còn nhân viên nào chưa có tài khoản");
             thieu = true;
         }
-        if (ten.trim().isEmpty()) {
-            danhDauLoi(view.getTxtTenDangNhap(), view.getLblLoiTenDangNhap(), LOI_BAT_BUOC);
-            thieu = true;
-        }
         if (matKhau.isEmpty()) {
             danhDauLoi(view.getPwdMatKhau(), view.getLblLoiMatKhau(), LOI_BAT_BUOC);
             thieu = true;
         }
-        TaiKhoan taiKhoan = new TaiKhoan();
-        boolean tenHopLe = !ten.trim().isEmpty() && kiemTraTen(taiKhoan, ten);
         boolean matKhauHopLe = !matKhau.isEmpty() && kiemTraMatKhau(matKhau);
-        if (thieu || !tenHopLe || !matKhauHopLe) {
+        if (thieu || !matKhauHopLe) {
             return false;
         }
         NhanVien nv = dsNhanVien.get(chonNhanVien);
+        TaiKhoan taiKhoan = new TaiKhoan();
+        if (!kiemTraTen(taiKhoan, nv.getMaNV())) {
+            return false;
+        }
         taiKhoan.setVaiTro(vaiTro);
         taiKhoan.setTrangThai(hoatDong);
         taiKhoan.setNhanVien(nv);

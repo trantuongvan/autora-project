@@ -99,6 +99,20 @@ public class DichVu_Dao {
         return dv;
     }
 
+    public DichVu findById(String ma) throws SQLException {
+        if (ma == null || ma.trim().isEmpty()) {
+            return null;
+        }
+        String sql = "SELECT maDichVu, tenDichVu, tienCong, thoiGianChuan FROM DichVu WHERE maDichVu = ?";
+        try (Connection connection = ConnectDB.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, ma.trim());
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? doc(rs) : null;
+            }
+        }
+    }
+
     public List<DichVu> findAll() throws SQLException {
         String sql = "SELECT maDichVu, tenDichVu, tienCong, thoiGianChuan "
                 + "FROM DichVu ORDER BY maDichVu";

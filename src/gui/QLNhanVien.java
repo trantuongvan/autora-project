@@ -49,7 +49,7 @@ public class QLNhanVien extends JPanel {
     private final JComboBox<Object> cboCa = new JComboBox<>(new Object[] {KHONG_CA});
     private final JLabel lblLoiCa = UIComponents.errorLabel();
     private final JLabel lblLoiKyNang = UIComponents.errorLabel();
-    private final DefaultTableModel kyNangModel = new DefaultTableModel(new String[] {"Làm được", "Dịch vụ", "Số phút"}, 0) {
+    private final DefaultTableModel kyNangModel = new DefaultTableModel(new String[] {"Làm được", "Dịch vụ"}, 0) {
         @Override
         public Class<?> getColumnClass(int cot) {
             return cot == 0 ? Boolean.class : Object.class;
@@ -57,7 +57,7 @@ public class QLNhanVien extends JPanel {
 
         @Override
         public boolean isCellEditable(int dong, int cot) {
-            return cot == 0 || (cot == 2 && Boolean.TRUE.equals(getValueAt(dong, 0)));
+            return cot == 0;
         }
     };
     private final JTable tblKyNang = new JTable(kyNangModel);
@@ -183,11 +183,11 @@ public class QLNhanVien extends JPanel {
         UIComponents.styleTable(tblKyNang);
         tblKyNang.setRowHeight(34);
         tblKyNang.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
-        UIComponents.datDoRong(tblKyNang, 90, 380, 90);
+        UIComponents.datDoRong(tblKyNang, 90, 470);
         JScrollPane cuonKyNang = UIComponents.cuonBang(tblKyNang);
         cuonKyNang.setBorder(BorderFactory.createLineBorder(UIConstants.BORDER_COLOR));
         cuonKyNang.setPreferredSize(new Dimension(100, 44 + 5 * 34 + 2));
-        pnlKyNang.add(UIComponents.formLabel("Kỹ năng (dịch vụ làm được và số phút)", false), BorderLayout.NORTH);
+        pnlKyNang.add(UIComponents.formLabel("Kỹ năng (dịch vụ làm được)", false), BorderLayout.NORTH);
         pnlKyNang.add(cuonKyNang, BorderLayout.CENTER);
         pnlKyNang.add(lblLoiKyNang, BorderLayout.SOUTH);
         than.add(pnlKyNang, UIComponents.gbc(0, 8, 3, 1, 14, 0));
@@ -356,7 +356,6 @@ public class QLNhanVien extends JPanel {
         cboViTri.setSelectedIndex(1);
         cboCa.setSelectedIndex(0);
         for (int i = 0; i < kyNangModel.getRowCount(); i++) {
-            kyNangModel.setValueAt("", i, 2);
             kyNangModel.setValueAt(false, i, 0);
         }
         hienLoiHoTen(null);
@@ -377,7 +376,7 @@ public class QLNhanVien extends JPanel {
     public void napDichVuKyNang(List<DichVu> dichVu) {
         kyNangModel.setRowCount(0);
         for (DichVu dv : dichVu) {
-            kyNangModel.addRow(new Object[] {false, dv.getTenDichVu(), ""});
+            kyNangModel.addRow(new Object[] {false, dv.getTenDichVu()});
         }
     }
 

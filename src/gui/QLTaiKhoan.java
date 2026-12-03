@@ -122,6 +122,7 @@ public class QLTaiKhoan extends JPanel {
     private JPanel taoTheForm() {
         UIComponents.styleCombo(cboNhanVien);
         UIComponents.styleInput(txtTenDangNhap);
+        txtTenDangNhap.setEditable(false);
         UIComponents.styleInput(pwdMatKhau);
         UIComponents.styleCombo(cboVaiTro);
         UIComponents.styleCombo(cboTrangThai);
@@ -134,7 +135,7 @@ public class QLTaiKhoan extends JPanel {
         than.them(lblTieuDeForm, 0);
         than.them(QLTiepNhanSuaChua.o("Nhân viên", false, cboNhanVien), 12);
         than.them(lblLoiNhanVien, 4);
-        than.them(QLTiepNhanSuaChua.luoi(2, QLTiepNhanSuaChua.o("Tên đăng nhập", true, txtTenDangNhap), oMatKhau), 12);
+        than.them(QLTiepNhanSuaChua.luoi(2, QLTiepNhanSuaChua.o("Tên đăng nhập (Mã NV)", true, txtTenDangNhap), oMatKhau), 12);
         than.them(lblLoiTenDangNhap, 4);
         than.them(lblLoiMatKhau, 4);
         than.them(QLTiepNhanSuaChua.luoi(2, QLTiepNhanSuaChua.o("Vai trò", true, cboVaiTro),
@@ -280,7 +281,7 @@ public class QLTaiKhoan extends JPanel {
     public void setCheDoSua(boolean sua) {
         lblTieuDeForm.setText(sua ? "Sửa tài khoản" : "Tạo tài khoản");
         cboNhanVien.setEnabled(!sua);
-        txtTenDangNhap.setEditable(!sua);
+        txtTenDangNhap.setEditable(false);
         lblMatKhau.setText(UIComponents.formLabel(sua ? "Mật khẩu (trống = giữ nguyên)" : "Mật khẩu", !sua).getText());
     }
 
