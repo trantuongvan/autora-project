@@ -16,7 +16,7 @@ import java.awt.geom.Ellipse2D;
 public class DangNhap extends JFrame {
     private static final char KY_TU_AN = '•';
 
-    private final JTextField txtTenDangNhap = new PlaceholderField("Nhập tên đăng nhập");
+    private final JTextField txtTenDangNhap = new PlaceholderField("Mã nhân viên (VD: NV0001)");
     private final JPasswordField pwdMatKhau = new JPasswordField();
     private final JToggleButton btnHienMatKhau = new JToggleButton(new LineIcon(Loai.EYE, UIConstants.TEXT_MUTED));
     private final JCheckBox chkNhoDangNhap = new JCheckBox("Nhớ đăng nhập");
@@ -170,7 +170,7 @@ public class DangNhap extends JFrame {
         int hang = 0;
         them(the, UIComponents.label("Đăng nhập", UIConstants.FONT_PAGE_TITLE.deriveFont(28f), UIConstants.TEXT_DARK), hang++, 0);
         them(the, UIComponents.label("Truy cập hệ thống quản lý gara AUTORA.", UIConstants.FONT_BODY.deriveFont(14f), UIConstants.TEXT_MUTED), hang++, 4);
-        them(the, UIComponents.formLabel("Tên đăng nhập", false), hang++, 20);
+        them(the, UIComponents.formLabel("Mã nhân viên", false), hang++, 20);
         them(the, txtTenDangNhap, hang++, 6);
         them(the, UIComponents.formLabel("Mật khẩu", false), hang++, 14);
         them(the, oMatKhau, hang++, 6);

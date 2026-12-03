@@ -125,11 +125,10 @@ CREATE TABLE TaiKhoan (
 );
 GO
 
--- 2.1b. Kỹ năng của kỹ thuật viên: một dòng là KTV làm được dịch vụ đó trong thoiGianPhut phút
+-- 2.1b. Kỹ năng của kỹ thuật viên: một dòng là KTV làm được dịch vụ đó
 CREATE TABLE NhanVien_DichVu (
     maNV VARCHAR(20) NOT NULL,
     maDichVu VARCHAR(20) NOT NULL,
-    thoiGianPhut INT NOT NULL,
     PRIMARY KEY (maNV, maDichVu),
     CONSTRAINT FK_NVDV_NhanVien FOREIGN KEY (maNV) REFERENCES NhanVien(maNV) ON DELETE CASCADE,
     CONSTRAINT FK_NVDV_DichVu FOREIGN KEY (maDichVu) REFERENCES DichVu(maDichVu)
@@ -335,7 +334,6 @@ ALTER TABLE KhachHang ADD CONSTRAINT CK_KH_Loai CHECK (loaiKhachHang IN (N'Khác
 ALTER TABLE NhanVien ADD CONSTRAINT CK_NV_ViTri CHECK (viTriLamViec IN (N'Chủ cửa hàng', N'Lễ tân', N'Kỹ thuật viên', N'Thủ kho'));
 ALTER TABLE TaiKhoan ADD CONSTRAINT CK_TK_VaiTro CHECK (vaiTro IN (N'Chủ cửa hàng', N'Lễ tân', N'Kỹ thuật viên', N'Thủ kho'));
 ALTER TABLE DichVu ADD CONSTRAINT CK_DV_So CHECK (tienCong >= 0 AND thoiGianChuan > 0);
-ALTER TABLE NhanVien_DichVu ADD CONSTRAINT CK_NVDV_Phut CHECK (thoiGianPhut > 0);
 ALTER TABLE PhuTung ADD CONSTRAINT CK_PT_So CHECK (giaNhap >= 0 AND giaBanLe >= 0 AND soLuongTon >= 0 AND nguongCanhBao >= 0);
 ALTER TABLE KhuyenMai ADD CONSTRAINT CK_KM_GiaTri CHECK (giaTri > 0 AND (hinhThuc <> N'Giảm %' OR giaTri <= 100));
 ALTER TABLE KhuyenMai ADD CONSTRAINT CK_KM_ThoiGian CHECK (thoiGianKetThuc >= thoiGianBatDau);
@@ -379,14 +377,14 @@ INSERT INTO NhanVien (maNV, hoTen, soDienThoai, diaChi, viTriLamViec, maCa) VALU
 ('NV0006', N'Trần Văn Điện Lạnh', '0956789012', N'Phú Nhuận, TP.HCM', N'Kỹ thuật viên', 'CA02');
 GO
 
--- 5.2. Thêm Tài khoản (mật khẩu băm PBKDF2 bằng util.MatKhauUtil; mật khẩu mẫu: admin123 và 123456)
+-- 5.2. Thêm Tài khoản (mật khẩu băm PBKDF2 bằng util.MatKhauUtil; mật khẩu mẫu mặc định: 123456)
 INSERT INTO TaiKhoan (tenDangNhap, matKhau, vaiTro, trangThai, maNV) VALUES
-('admin', 'pbkdf2$120000$/U8NK0v4QuGpue+BVOxo1g==$BYMYtLOqmaBq3AMmgM4Y9hxoqjcjtAM9k8x8+Om4TQk=', N'Chủ cửa hàng', 1, 'NV0001'),
-('letan01', 'pbkdf2$120000$RNPQP3YNpVKZCKUCjBeW6w==$VCHw5XedWfc/NXm/7FznYA8dAZIcUE/oqZ91RxuLQho=', N'Lễ tân', 1, 'NV0002'),
-('letan02', 'pbkdf2$120000$iz2NUqzxNiaSilchm39fKg==$fiwnD68y/uQQShN5368DdmQp721LvPzFCYqN6TAKvzA=', N'Lễ tân', 1, 'NV0003'),
-('thukho01', 'pbkdf2$120000$vfsrNufv6UL37qmn6WeP6w==$9pKEeCXRvcakQ62OISH/drL2hRJVxuJgrcBCS5nXH18=', N'Thủ kho', 1, 'NV0004'),
-('ktv01', 'pbkdf2$120000$so3d82lFTmFEgkdcrdharQ==$mqdZ69Pl0vVO9FT96yLO8u3Wo+0s8a+5dVE5128MFAM=', N'Kỹ thuật viên', 1, 'NV0005'),
-('ktv02', 'pbkdf2$120000$Wa1uDXnPJhp37KmXSXoAqA==$JAGLxSmFqG3DRUUAzwwI8iXnafb16u0Q9DriRFqcWCQ=', N'Kỹ thuật viên', 1, 'NV0006');
+('NV0001', 'pbkdf2$120000$DCU/ieYWYFQkxoXNgoLY/w==$vXLD0Utwf8RGgkIHb3PxMOnw0AHtO1IhMtkRbLvT9j8=', N'Chủ cửa hàng', 1, 'NV0001'),
+('NV0002', 'pbkdf2$120000$fseqKZR6KAyQGQObNwdyyw==$IsjdHnuPwEimHXJlCKdg4q285J2txtg29NvmcnQIRX8=', N'Lễ tân', 1, 'NV0002'),
+('NV0003', 'pbkdf2$120000$FOnS2npuR7VT8DpYdMaePw==$8yYBDmJPnULEs7GICOpP+JJaZxXaY6vBsxAyzxRs5R0=', N'Lễ tân', 1, 'NV0003'),
+('NV0004', 'pbkdf2$120000$2YDN3FmsqjR0roIt6e30SA==$cy6lCFfe5JEf2cxMzEjjkor4q1959WlJxXRdLnp/cNM=', N'Thủ kho', 1, 'NV0004'),
+('NV0005', 'pbkdf2$120000$hgAZEETxrqBwnr6fkVSTfA==$vMRHogMXeq/Rslfev+SzFFbo7U9Wr0U/pU4ZWdHN8aA=', N'Kỹ thuật viên', 1, 'NV0005'),
+('NV0006', 'pbkdf2$120000$uv7Yrx5j5u8yDU0DubjQmg==$X79zGg36wLO57fUN9U6tjsVozylqsghURFZtJyvF+GE=', N'Kỹ thuật viên', 1, 'NV0006');
 GO
 
 -- 5.3. Thêm Khách hàng
@@ -414,16 +412,16 @@ INSERT INTO DichVu (maDichVu, tenDichVu, tienCong, thoiGianChuan) VALUES
 ('DV0006', N'Nạp gas & bảo dưỡng điều hòa', 400000, 90);
 GO
 
--- 5.5b. Kỹ năng kỹ thuật viên (NV0006 làm phanh nhanh hơn thời gian chuẩn)
-INSERT INTO NhanVien_DichVu (maNV, maDichVu, thoiGianPhut) VALUES
-('NV0005', 'DV0001', 120),
-('NV0005', 'DV0002', 45),
-('NV0005', 'DV0004', 60),
-('NV0005', 'DV0005', 120),
-('NV0006', 'DV0001', 120),
-('NV0006', 'DV0003', 90),
-('NV0006', 'DV0005', 90),
-('NV0006', 'DV0006', 90);
+-- 5.5b. Kỹ năng kỹ thuật viên
+INSERT INTO NhanVien_DichVu (maNV, maDichVu) VALUES
+('NV0005', 'DV0001'),
+('NV0005', 'DV0002'),
+('NV0005', 'DV0004'),
+('NV0005', 'DV0005'),
+('NV0006', 'DV0001'),
+('NV0006', 'DV0003'),
+('NV0006', 'DV0005'),
+('NV0006', 'DV0006');
 GO
 
 -- 5.6. Thêm Danh mục Phụ tùng

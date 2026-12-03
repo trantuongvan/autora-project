@@ -8,19 +8,22 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Tự chọn kỹ thuật viên cho từng dịch vụ: người có kỹ năng, ưu tiên người đang rảnh, rồi đến người xong sớm nhất.
- * Thời điểm hiện tại luôn là tham số để kết quả tính lại được.
+ * Tự chọn kỹ thuật viên cho từng dịch vụ:
+ * 1. Có kỹ năng làm được dịch vụ.
+ * 2. Ưu tiên KTV đang trong ca làm việc tại thời điểm tiếp nhận.
+ * 3. Số lượng công việc chưa xong ít nhất.
+ * 4. Hòa số việc thì mã nhân viên nhỏ hơn.
  */
 public class PhanCongTuDong {
     // shortcut: ca chạy mọi ngày nên KTV nghỉ phép vẫn được giao việc, thêm bảng lịch trực/nghỉ khi chủ cửa hàng cần.
-    // shortcut: việc đang sửa dở tính đủ thời lượng vào hàng đợi, trừ phần đã làm khi có giờ bắt đầu thực tế.
 
-    /** Kết quả chọn: KTV từng dịch vụ (null khi không ai làm được), ghi chú cần chú ý, người phụ trách và giờ dự kiến xong. */
+    /** Kết quả chọn: KTV từng dịch vụ (null khi không ai làm được), ghi chú, người phụ trách và giờ dự kiến xong. */
     public static class KetQua {
         private final Map<DichVu, NhanVien> phanCong = new LinkedHashMap<>();
         private final List<String> ghiChu = new ArrayList<>();
@@ -31,30 +34,30 @@ public class PhanCongTuDong {
         public List<String> getGhiChu() { return ghiChu; }
         /** Người có nhiều dịch vụ nhất trên phiếu; null khi chưa giao được dịch vụ nào. */
         public NhanVien getPhuTrach() { return phuTrach; }
-        /** Giờ xong muộn nhất trong các dịch vụ đã giao; null khi chưa giao được dịch vụ nào. */
+        /** Giờ xong muộn nhất trong các dịch vụ đã giao (tính theo ca và thời gian chuẩn); null khi chưa giao được dịch vụ nào. */
         public LocalDateTime getDuKien() { return duKien; }
     }
 
-    /** Người làm được một dịch vụ, kèm số phút của riêng họ cho dịch vụ đó. */
+    /** Người làm được một dịch vụ. */
     public static class UngVien {
         private final NhanVien nhanVien;
-        private final int phut;
 
-        public UngVien(NhanVien nhanVien, int phut) {
+        public UngVien(NhanVien nhanVien) {
             this.nhanVien = nhanVien;
-            this.phut = phut;
         }
+
+        public NhanVien getNhanVien() { return nhanVien; }
     }
 
-    /** Việc chưa xong đang xếp hàng của một kỹ thuật viên. */
+    /** Số việc chưa xong đang xếp hàng của một kỹ thuật viên. */
     public static class HangDoi {
-        private int phut;
         private int soViec;
 
-        public HangDoi(int phut, int soViec) {
-            this.phut = phut;
-            this.soViec = soViec;
+        public HangDoi(int soViec) {
+            this.soViec = Math.max(0, soViec);
         }
+
+        public int getSoViec() { return soViec; }
     }
 
     private static class Tong {
@@ -68,59 +71,78 @@ public class PhanCongTuDong {
 
     /** Ứng viên theo mã dịch vụ và hàng đợi theo mã nhân viên. */
     public PhanCongTuDong(Map<String, List<UngVien>> ungVienTheoDichVu, Map<String, HangDoi> hangDoiTheoNhanVien) {
-        this.ungVienTheoDichVu = ungVienTheoDichVu;
-        this.hangDoiTheoNhanVien = hangDoiTheoNhanVien;
+        this.ungVienTheoDichVu = ungVienTheoDichVu != null ? ungVienTheoDichVu : new LinkedHashMap<>();
+        this.hangDoiTheoNhanVien = hangDoiTheoNhanVien != null ? hangDoiTheoNhanVien : new LinkedHashMap<>();
     }
 
-    /** Chọn lần lượt theo thứ tự dịch vụ; việc vừa giao trong phiếu này tính vào hàng đợi cho dịch vụ kế tiếp. */
+    /**
+     * Chọn lần lượt theo thứ tự dịch vụ; việc vừa giao trong phiếu này tính vào số việc cho dịch vụ kế tiếp.
+     */
     public KetQua chon(LocalDateTime hienTai, List<DichVu> dichVu) {
         KetQua ketQua = new KetQua();
+        if (dichVu == null || dichVu.isEmpty()) {
+            return ketQua;
+        }
         Map<String, Tong> tong = new LinkedHashMap<>();
+
         for (DichVu dv : dichVu) {
             UngVien tot = null;
-            LocalDateTime xongTot = null;
             HangDoi hangTot = null;
-            boolean ranhTot = false;
-            for (UngVien u : ungVienTheoDichVu.getOrDefault(dv.getMaDichVu(), new ArrayList<>())) {
-                CaLamViec ca = u.nhanVien.getCaLamViec();
-                HangDoi hang = hangDoiTheoNhanVien.computeIfAbsent(u.nhanVien.getMaNV(), k -> new HangDoi(0, 0));
-                LocalDateTime xong = congPhut(ca, congPhut(ca, hienTai, hang.phut), u.phut);
-                boolean ranh = hang.soViec == 0 && dangTrongCa(ca, hienTai.toLocalTime());
-                boolean hon = tot == null || (ranh && !ranhTot) || (ranh == ranhTot && (xong.isBefore(xongTot)
-                        || (xong.equals(xongTot) && (hang.soViec < hangTot.soViec || (hang.soViec == hangTot.soViec
-                        && u.nhanVien.getMaNV().compareTo(tot.nhanVien.getMaNV()) < 0)))));
+            boolean trongCaTot = false;
+
+            for (UngVien u : ungVienTheoDichVu.getOrDefault(dv.getMaDichVu(), Collections.emptyList())) {
+                if (u == null || u.nhanVien == null || u.nhanVien.getMaNV() == null) {
+                    continue;
+                }
+                boolean trongCa = hienTai != null && dangTrongCa(u.nhanVien.getCaLamViec(), hienTai.toLocalTime());
+                HangDoi hang = hangDoiTheoNhanVien.computeIfAbsent(u.nhanVien.getMaNV(), k -> new HangDoi(0));
+                boolean hon = tot == null
+                        || (trongCa && !trongCaTot)
+                        || (trongCa == trongCaTot && (hang.soViec < hangTot.soViec
+                        || (hang.soViec == hangTot.soViec && u.nhanVien.getMaNV().compareTo(tot.nhanVien.getMaNV()) < 0)));
                 if (hon) {
                     tot = u;
-                    xongTot = xong;
                     hangTot = hang;
-                    ranhTot = ranh;
+                    trongCaTot = trongCa;
                 }
             }
+
             if (tot == null) {
                 ketQua.phanCong.put(dv, null);
                 ketQua.ghiChu.add("Không có kỹ thuật viên đủ kỹ năng cho \"" + ten(dv) + "\".");
                 continue;
             }
-            if (!ranhTot) {
-                ketQua.ghiChu.add("Đã giao \"" + ten(dv) + "\" cho " + tot.nhanVien.getHoTen()
-                        + " (xong sớm nhất) vì chưa có kỹ thuật viên đủ kỹ năng đang rảnh.");
+            if (!trongCaTot) {
+                CaLamViec ca = tot.nhanVien.getCaLamViec();
+                String thongTinCa = ca != null ? ca.toString() : "chưa gán ca";
+                ketQua.ghiChu.add("Chưa có kỹ thuật viên đủ kỹ năng đang trong ca; đã giao \"" + ten(dv)
+                        + "\" cho " + tot.nhanVien.getHoTen() + " (" + thongTinCa + ").");
             }
-            hangTot.phut += tot.phut;
+
             hangTot.soViec++;
             ketQua.phanCong.put(dv, tot.nhanVien);
+
             Tong t = tong.computeIfAbsent(tot.nhanVien.getMaNV(), k -> new Tong());
             t.nhanVien = tot.nhanVien;
             t.soViec++;
-            t.xongCuoi = t.xongCuoi == null || xongTot.isAfter(t.xongCuoi) ? xongTot : t.xongCuoi;
-            if (ketQua.duKien == null || xongTot.isAfter(ketQua.duKien)) {
-                ketQua.duKien = xongTot;
+
+            int phutDv = dv.getThoiGianChuan() > 0 ? dv.getThoiGianChuan() : 60;
+            if (hienTai != null) {
+                LocalDateTime batDau = t.xongCuoi != null ? t.xongCuoi : hienTai;
+                LocalDateTime xong = congPhut(tot.nhanVien.getCaLamViec(), batDau, phutDv);
+                t.xongCuoi = xong;
+                if (ketQua.duKien == null || xong.isAfter(ketQua.duKien)) {
+                    ketQua.duKien = xong;
+                }
             }
         }
+
+        // Chọn người phụ trách: nhiều việc nhất trong phiếu; hòa thì xong sớm hơn; hòa nữa thì mã NV nhỏ hơn
         Tong phuTrach = null;
         for (Tong t : tong.values()) {
             if (phuTrach == null || t.soViec > phuTrach.soViec
-                    || (t.soViec == phuTrach.soViec && (t.xongCuoi.isBefore(phuTrach.xongCuoi)
-                    || (t.xongCuoi.equals(phuTrach.xongCuoi)
+                    || (t.soViec == phuTrach.soViec && (soSanhXongCuoi(t.xongCuoi, phuTrach.xongCuoi) < 0
+                    || (soSanhXongCuoi(t.xongCuoi, phuTrach.xongCuoi) == 0
                     && t.nhanVien.getMaNV().compareTo(phuTrach.nhanVien.getMaNV()) < 0)))) {
                 phuTrach = t;
             }
@@ -129,7 +151,23 @@ public class PhanCongTuDong {
         return ketQua;
     }
 
+    private static int soSanhXongCuoi(LocalDateTime a, LocalDateTime b) {
+        if (a == null && b == null) {
+            return 0;
+        }
+        if (a == null) {
+            return 1;
+        }
+        if (b == null) {
+            return -1;
+        }
+        return a.compareTo(b);
+    }
+
     public static boolean dangTrongCa(CaLamViec ca, LocalTime gio) {
+        if (ca == null || gio == null) {
+            return false;
+        }
         return !gio.isBefore(ca.getGioBatDau()) && gio.isBefore(ca.getGioKetThuc());
     }
 
@@ -138,8 +176,14 @@ public class PhanCongTuDong {
      * Trước giờ vào ca thì bắt đầu từ giờ vào ca; từ giờ tan ca trở đi thì bắt đầu ca ngày hôm sau.
      */
     public static LocalDateTime congPhut(CaLamViec ca, LocalDateTime tu, int phut) {
+        if (tu == null) {
+            return null;
+        }
         if (phut <= 0) {
             return tu;
+        }
+        if (ca == null) {
+            return tu.plusMinutes(phut);
         }
         long can = phut * 60L;
         LocalDateTime t = tu;

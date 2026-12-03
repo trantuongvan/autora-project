@@ -85,7 +85,7 @@ public class NhanVien_Dao {
 
     /** Kỹ năng của một nhân viên; không nạp cùng nhân viên để các màn hình khác khỏi tốn truy vấn. */
     public List<KyNang> findKyNang(String maNV) throws SQLException {
-        String sql = "SELECT k.maDichVu, d.tenDichVu, d.tienCong, d.thoiGianChuan, k.thoiGianPhut "
+        String sql = "SELECT k.maDichVu, d.tenDichVu, d.tienCong, d.thoiGianChuan "
                 + "FROM NhanVien_DichVu k JOIN DichVu d ON d.maDichVu = k.maDichVu "
                 + "WHERE k.maNV = ? ORDER BY k.maDichVu";
         List<KyNang> result = new ArrayList<>();
@@ -96,7 +96,7 @@ public class NhanVien_Dao {
                 while (rs.next()) {
                     DichVu dv = new DichVu(rs.getString("maDichVu"), rs.getString("tenDichVu"), rs.getDouble("tienCong"));
                     dv.setThoiGianChuan(rs.getInt("thoiGianChuan"));
-                    result.add(new KyNang(new NhanVien(maNV), dv, rs.getInt("thoiGianPhut")));
+                    result.add(new KyNang(new NhanVien(maNV), dv));
                 }
             }
         }
@@ -260,13 +260,12 @@ public class NhanVien_Dao {
     private void luuKyNang(Connection connection, NhanVien employee) throws SQLException {
         try (PreparedStatement xoa = connection.prepareStatement("DELETE FROM NhanVien_DichVu WHERE maNV = ?");
              PreparedStatement them = connection.prepareStatement(
-                     "INSERT INTO NhanVien_DichVu(maNV, maDichVu, thoiGianPhut) VALUES(?, ?, ?)")) {
+                     "INSERT INTO NhanVien_DichVu(maNV, maDichVu) VALUES(?, ?)")) {
             xoa.setString(1, employee.getMaNV());
             xoa.executeUpdate();
             for (KyNang kyNang : employee.getDanhSachKyNang()) {
                 them.setString(1, employee.getMaNV());
                 them.setString(2, kyNang.getDichVu().getMaDichVu());
-                them.setInt(3, kyNang.getThoiGianPhut());
                 them.executeUpdate();
             }
         }

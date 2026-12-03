@@ -2,19 +2,17 @@ package entity;
 
 import java.util.Objects;
 
-/** Một dòng NhanVien_DichVu: kỹ thuật viên làm được dịch vụ này trong thoiGianPhut phút. */
+/** Một dòng NhanVien_DichVu: kỹ thuật viên làm được dịch vụ này. */
 public class KyNang {
     private NhanVien nhanVien;
     private DichVu dichVu;
-    private int thoiGianPhut;
 
     public KyNang() {
     }
 
-    public KyNang(NhanVien nhanVien, DichVu dichVu, int thoiGianPhut) {
+    public KyNang(NhanVien nhanVien, DichVu dichVu) {
         setNhanVien(nhanVien);
         setDichVu(dichVu);
-        setThoiGianPhut(thoiGianPhut);
     }
 
     public NhanVien getNhanVien() {
@@ -39,17 +37,6 @@ public class KyNang {
         this.dichVu = dichVu;
     }
 
-    public int getThoiGianPhut() {
-        return thoiGianPhut;
-    }
-
-    public void setThoiGianPhut(int thoiGianPhut) {
-        if (thoiGianPhut <= 0) {
-            throw new IllegalArgumentException("Thời gian làm dịch vụ phải lớn hơn 0 phút.");
-        }
-        this.thoiGianPhut = thoiGianPhut;
-    }
-
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -69,6 +56,6 @@ public class KyNang {
 
     @Override
     public String toString() {
-        return nhanVien + " - " + dichVu + " (" + thoiGianPhut + " phút)";
+        return nhanVien + " - " + dichVu;
     }
 }

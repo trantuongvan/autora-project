@@ -162,19 +162,27 @@ public class TestKhachHangTaiKhoan {
         List<NhanVien> chuaCo = tkDao.nhanVienChuaCoTaiKhoan();
         dung("Nhân viên chưa có tài khoản", chuaCo.size() == 3 && "NVT1".equals(chuaCo.get(0).getMaNV()));
 
-        TaiKhoan tk = new TaiKhoan("thu.nghiem", LE_TAN, true, new NhanVien("NVT1"));
+        TaiKhoan tk = new TaiKhoan("NVT1", LE_TAN, true, new NhanVien("NVT1"));
         tkDao.insert(tk, MAT_KHAU, "admin");
-        dung("exists sau khi tạo", tkDao.exists("thu.nghiem"));
+        dung("exists sau khi tạo", tkDao.exists("NVT1"));
         dung("exists tài khoản chưa có", !tkDao.exists("khong.co"));
-        String bam = giaTriMatKhau("thu.nghiem");
+        String bam = giaTriMatKhau("NVT1");
         dung("Lưu giá trị băm, không lưu mật khẩu rõ", bam.startsWith("pbkdf2$") && !bam.contains(MAT_KHAU));
-        dung("Đăng nhập qua DangNhap_Dao", dangNhapDao.xacThuc("thu.nghiem", MAT_KHAU) != null);
-        dung("Sai mật khẩu không đăng nhập được", dangNhapDao.xacThuc("thu.nghiem", "SaiRoi123") == null);
+        dung("Đăng nhập qua DangNhap_Dao bằng mã NV", dangNhapDao.xacThuc("NVT1", MAT_KHAU) != null);
+        dung("Từ chối tên đăng nhập cũ không còn dùng",
+                dangNhapDao.xacThuc("admin", "123456") == null && dangNhapDao.xacThuc("letan01", "123456") == null);
+        dung("Sai mật khẩu không đăng nhập được", dangNhapDao.xacThuc("NVT1", "SaiRoi123") == null);
         dung("Tìm theo tên nhân viên", tkDao.search("viên một").size() == 1);
         dung("Hết nhân viên đó trong danh sách chưa có", tkDao.nhanVienChuaCoTaiKhoan().size() == 2);
 
+        // Nếu trong CSDL có tài khoản mà tenDangNhap != maNV thì cũng chỉ đăng nhập được bằng maNV.
+        tkDao.insert(new TaiKhoan("khac.ma", LE_TAN, true, new NhanVien("NVT2")), MAT_KHAU, "admin");
+        dung("Không đăng nhập được bằng tenDangNhap khác maNV", dangNhapDao.xacThuc("khac.ma", MAT_KHAU) == null);
+        dung("Đăng nhập được bằng maNV dù tenDangNhap khác", dangNhapDao.xacThuc("NVT2", MAT_KHAU) != null);
+        tkDao.delete("khac.ma", "admin");
+
         try {
-            tkDao.insert(new TaiKhoan("thu.nghiem", LE_TAN, true, new NhanVien("NVT2")), MAT_KHAU, "admin");
+            tkDao.insert(new TaiKhoan("NVT1", LE_TAN, true, new NhanVien("NVT2")), MAT_KHAU, "admin");
             dung("Trùng tên đăng nhập phải bị chặn", false);
         } catch (SQLIntegrityConstraintViolationException ex) {
             dung("Thông báo trùng tên", TaiKhoan_Dao.TRUNG_TEN_DANG_NHAP.equals(ex.getMessage()));
@@ -194,48 +202,48 @@ public class TestKhachHangTaiKhoan {
         });
         dung("Mật khẩu ngắn không tạo tài khoản", !tkDao.exists("ngan.qua"));
 
-        dung("Đổi mật khẩu", tkDao.doiMatKhau("thu.nghiem", MAT_KHAU_MOI, "admin"));
-        dung("Mật khẩu cũ hết hiệu lực", dangNhapDao.xacThuc("thu.nghiem", MAT_KHAU) == null);
-        dung("Mật khẩu mới dùng được", dangNhapDao.xacThuc("thu.nghiem", MAT_KHAU_MOI) != null);
-        String bamTruoc = giaTriMatKhau("thu.nghiem");
+        dung("Đổi mật khẩu", tkDao.doiMatKhau("NVT1", MAT_KHAU_MOI, "admin"));
+        dung("Mật khẩu cũ hết hiệu lực", dangNhapDao.xacThuc("NVT1", MAT_KHAU) == null);
+        dung("Mật khẩu mới dùng được", dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI) != null);
+        String bamTruoc = giaTriMatKhau("NVT1");
         dung("Sửa vai trò, mật khẩu trống là giữ nguyên",
-                tkDao.capNhat("thu.nghiem", VaiTro.THU_KHO, null, true, "admin")
-                && bamTruoc.equals(giaTriMatKhau("thu.nghiem")));
-        dung("Vai trò đã đổi", dangNhapDao.xacThuc("thu.nghiem", MAT_KHAU_MOI).getVaiTro() == VaiTro.THU_KHO);
+                tkDao.capNhat("NVT1", VaiTro.THU_KHO, null, true, "admin")
+                && bamTruoc.equals(giaTriMatKhau("NVT1")));
+        dung("Vai trò đã đổi", dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI).getVaiTro() == VaiTro.THU_KHO);
 
-        dung("Khóa", tkDao.datTrangThai("thu.nghiem", false, "admin"));
-        dung("Tài khoản khóa không đăng nhập được", dangNhapDao.xacThuc("thu.nghiem", MAT_KHAU_MOI) == null);
-        dung("Mở khóa", tkDao.datTrangThai("thu.nghiem", true, "admin"));
-        dung("Mở khóa xong đăng nhập được", dangNhapDao.xacThuc("thu.nghiem", MAT_KHAU_MOI) != null);
+        dung("Khóa", tkDao.datTrangThai("NVT1", false, "admin"));
+        dung("Tài khoản khóa không đăng nhập được", dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI) == null);
+        dung("Mở khóa", tkDao.datTrangThai("NVT1", true, "admin"));
+        dung("Mở khóa xong đăng nhập được", dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI) != null);
         dung("Sửa tài khoản không tồn tại", !tkDao.doiVaiTro("khong.co", LE_TAN, "admin"));
-        dung("Xóa tài khoản", tkDao.delete("thu.nghiem", "admin") && !tkDao.exists("thu.nghiem"));
-        dung("Xóa tài khoản không tồn tại", !tkDao.delete("thu.nghiem", "admin"));
+        dung("Xóa tài khoản", tkDao.delete("NVT1", "admin") && !tkDao.exists("NVT1"));
+        dung("Xóa tài khoản không tồn tại", !tkDao.delete("NVT1", "admin"));
     }
 
     private static void chuCuoi() throws Exception {
-        int soNhatKy = demNhatKy("admin");
-        String bamAdmin = giaTriMatKhau("admin");
-        biChan("Khóa chủ cuối", () -> tkDao.datTrangThai("admin", false, "x"));
-        biChan("Đổi vai trò chủ cuối", () -> tkDao.doiVaiTro("admin", LE_TAN, "x"));
-        biChan("Xóa chủ cuối", () -> tkDao.delete("admin", "x"));
-        biChan("Đổi nhiều thứ cùng lúc trên chủ cuối", () -> tkDao.capNhat("admin", LE_TAN, MAT_KHAU, null, "x"));
-        dung("Bị chặn thì mật khẩu không đổi (rollback)", bamAdmin.equals(giaTriMatKhau("admin")));
-        dung("Bị chặn thì không có nhật ký", demNhatKy("admin") == soNhatKy);
-        dung("Chủ cuối vẫn đăng nhập được", dangNhapDao.xacThuc("admin", "admin123") != null);
+        int soNhatKy = demNhatKy("NV0001");
+        String bamAdmin = giaTriMatKhau("NV0001");
+        biChan("Khóa chủ cuối", () -> tkDao.datTrangThai("NV0001", false, "x"));
+        biChan("Đổi vai trò chủ cuối", () -> tkDao.doiVaiTro("NV0001", LE_TAN, "x"));
+        biChan("Xóa chủ cuối", () -> tkDao.delete("NV0001", "x"));
+        biChan("Đổi nhiều thứ cùng lúc trên chủ cuối", () -> tkDao.capNhat("NV0001", LE_TAN, MAT_KHAU, null, "x"));
+        dung("Bị chặn thì mật khẩu không đổi (rollback)", bamAdmin.equals(giaTriMatKhau("NV0001")));
+        dung("Bị chặn thì không có nhật ký", demNhatKy("NV0001") == soNhatKy);
+        dung("Chủ cuối vẫn đăng nhập được", dangNhapDao.xacThuc("NV0001", "123456") != null);
         dung("Giữ nguyên vai trò và trạng thái chủ cuối thì được, đổi mật khẩu cũng được",
-                tkDao.capNhat("admin", CHU, "admin123", true, "x"));
-        dung("Vẫn đăng nhập được với mật khẩu đặt lại", dangNhapDao.xacThuc("admin", "admin123") != null);
+                tkDao.capNhat("NV0001", CHU, "123456", true, "x"));
+        dung("Vẫn đăng nhập được với mật khẩu đặt lại", dangNhapDao.xacThuc("NV0001", "123456") != null);
 
         // Chủ bị khóa không được tính; tài khoản chủ đang khóa thì xóa được và đổi vai trò được.
         tkDao.insert(new TaiKhoan("chu.hai", CHU, false, new NhanVien("NVT1")), MAT_KHAU, "x");
-        biChan("Chủ khóa không được tính là còn chủ", () -> tkDao.datTrangThai("admin", false, "x"));
+        biChan("Chủ khóa không được tính là còn chủ", () -> tkDao.datTrangThai("NV0001", false, "x"));
         dung("Đổi vai trò chủ đang khóa", tkDao.doiVaiTro("chu.hai", LE_TAN, "x"));
         dung("Trả lại vai trò chủ", tkDao.doiVaiTro("chu.hai", CHU, "x"));
         dung("Xóa chủ đang khóa", tkDao.delete("chu.hai", "x"));
 
         tkDao.insert(new TaiKhoan("chu.hai", CHU, true, new NhanVien("NVT1")), MAT_KHAU, "x");
         dung("Có hai chủ thì khóa được một", tkDao.datTrangThai("chu.hai", false, "x"));
-        biChan("Sau đó admin là chủ cuối", () -> tkDao.delete("admin", "x"));
+        biChan("Sau đó NV0001 là chủ cuối", () -> tkDao.delete("NV0001", "x"));
         dung("Mở khóa lại", tkDao.datTrangThai("chu.hai", true, "x"));
         dung("Có hai chủ thì đổi vai trò được một", tkDao.doiVaiTro("chu.hai", LE_TAN, "x"));
         dung("Có một chủ khác nên xóa được tài khoản lễ tân", tkDao.delete("chu.hai", "x"));
@@ -298,7 +306,7 @@ public class TestKhachHangTaiKhoan {
     }
 
     private static void moManHinh() throws Exception {
-        PhienDangNhap.batDau(new PhienDangNhap("admin", "NV0001", "A", CHU));
+        PhienDangNhap.batDau(new PhienDangNhap("NV0001", "NV0001", "A", CHU));
         SwingUtilities.invokeAndWait(() -> {
             dung("Mở màn hình khách hàng", QLKhachHang.createPanel() != null);
             dung("Mở màn hình tài khoản", QLTaiKhoan.createPanel() != null);
