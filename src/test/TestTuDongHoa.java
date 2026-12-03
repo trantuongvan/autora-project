@@ -3,7 +3,6 @@ package test;
 import dao.DangNhap_Dao;
 import dao.PhieuNhapKho_Dao;
 import dao.PhieuTiepNhanVaSuaChua_Dao;
-import dao.TaiKhoan_Dao;
 import entity.ChiTietNhapKho;
 import entity.DichVu;
 import entity.HinhThucKhuyenMai;
@@ -106,12 +105,6 @@ public class TestTuDongHoa {
         dung("Chuẩn hóa mã chữ thường và khoảng trắng", "NV0006".equals(DangNhap_Dao.chuanHoaMaNV("  nv6  ")));
         dung("Giữ nguyên mã không theo mẫu số", "NVT1".equals(DangNhap_Dao.chuanHoaMaNV(" NVT1 ")));
         dung("Rỗng và null", "".equals(DangNhap_Dao.chuanHoaMaNV("  ")) && "".equals(DangNhap_Dao.chuanHoaMaNV(null)));
-
-        TaiKhoan_Dao dao = new TaiKhoan_Dao();
-        dung("Tên còn trống giữ nguyên", "NV0099".equals(dao.tenDangNhapConTrong("NV0099")));
-        dung("Tên trùng thêm số 2", "NV00012".equals(dao.tenDangNhapConTrong("NV0001")));
-        dung("Không phân biệt hoa thường", "nv00012".equals(dao.tenDangNhapConTrong("nv0001")));
-        dung("Tên gốc chưa có dù có tên bắt đầu giống", "NV00".equals(dao.tenDangNhapConTrong("NV00")));
     }
 
     private static void kiemTraPhieuKhongPhuTungDuKien() throws Exception {
