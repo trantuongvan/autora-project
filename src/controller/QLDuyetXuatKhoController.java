@@ -181,10 +181,10 @@ public class QLDuyetXuatKhoController {
     }
 
 
-    /** Sau khi dữ liệu đổi: chỉ làm mới khi danh sách đã được tải. */
-    private void taiLai() {
+    /** Sau khi dữ liệu đổi: chỉ làm mới khi danh sách đã được tải; giữ yêu cầu đang chọn nếu còn trong danh sách. */
+    public void taiLai() {
         if (daTai) {
-            loadDanhSach(null);
+            loadDanhSach(yeuCauDangChon != null ? yeuCauDangChon.getMaPhieuYC() : null);
         }
     }
 

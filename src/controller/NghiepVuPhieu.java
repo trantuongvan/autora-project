@@ -206,6 +206,12 @@ public final class NghiepVuPhieu {
         return phanCong;
     }
 
+    /** Kỹ thuật viên chỉ đổi hạng mục của mình hoặc chưa giao ai; mã rỗng (chủ cửa hàng) đổi được mọi hạng mục. */
+    public static boolean duocDoiHangMuc(ChiTietSuaChua_DichVu ct, String maKyThuatVien) {
+        return maKyThuatVien.isEmpty() || ct.getKyThuatVien() == null
+                || maKyThuatVien.equals(ct.getKyThuatVien().getMaNV());
+    }
+
     /**
      * Cập nhật tiến độ một hạng mục và trạng thái phiếu theo tiến độ mới.
      * false khi phiếu đã có hóa đơn hoặc đã hủy (màn hình có thể đang hiện dữ liệu cũ).
