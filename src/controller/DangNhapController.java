@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.prefs.Preferences;
 
-/** Xác thực tài khoản, nhớ tên đăng nhập, đặt lại mật khẩu và mở màn hình chính theo vai trò. */
+/** Xác thực tài khoản theo mã nhân viên, nhớ mã nhân viên, đặt lại mật khẩu và mở màn hình chính theo vai trò. */
 public class DangNhapController {
     static final int DO_DAI_MAT_KHAU_TOI_THIEU = 6;
     private static final String KHOA_TEN_DA_NHO = "tenDangNhap";
@@ -38,12 +38,12 @@ public class DangNhapController {
     }
 
     private void dangNhap() {
-        String tenDangNhap = view.getTxtTenDangNhap().getText().trim();
+        String maNV = view.getTxtTenDangNhap().getText().trim();
         char[] kyTuMatKhau = view.getPwdMatKhau().getPassword();
         String matKhau = new String(kyTuMatKhau);
         Arrays.fill(kyTuMatKhau, '\0');
-        if (tenDangNhap.isEmpty() || matKhau.isEmpty()) {
-            view.hienLoi("Vui lòng nhập tên đăng nhập và mật khẩu.");
+        if (maNV.isEmpty() || matKhau.isEmpty()) {
+            view.hienLoi("Vui lòng nhập mã nhân viên và mật khẩu.");
             return;
         }
 
@@ -52,7 +52,7 @@ public class DangNhapController {
         new SwingWorker<PhienDangNhap, Void>() {
             @Override
             protected PhienDangNhap doInBackground() throws Exception {
-                return dao.xacThuc(tenDangNhap, matKhau);
+                return dao.xacThuc(maNV, matKhau);
             }
 
             @Override
@@ -71,15 +71,15 @@ public class DangNhapController {
 
     private void xuLyKetQua(PhienDangNhap phien) {
         if (phien == null) {
-            // Không nói rõ sai tên hay sai mật khẩu để tránh dò tài khoản.
+            // Không nói rõ sai mã hay sai mật khẩu để tránh dò tài khoản.
             view.hienLoi("Sai thông tin đăng nhập hoặc tài khoản đã bị khóa.");
             view.getPwdMatKhau().setText("");
             view.getPwdMatKhau().requestFocusInWindow();
             return;
         }
-        // Chỉ nhớ tên đăng nhập, không bao giờ lưu mật khẩu xuống máy.
+        // Chỉ nhớ mã nhân viên, không bao giờ lưu mật khẩu xuống máy.
         if (view.getChkNhoDangNhap().isSelected()) {
-            caiDat.put(KHOA_TEN_DA_NHO, phien.getTenDangNhap());
+            caiDat.put(KHOA_TEN_DA_NHO, phien.getMaNV());
         } else {
             caiDat.remove(KHOA_TEN_DA_NHO);
         }
@@ -90,19 +90,19 @@ public class DangNhapController {
 
     /** Nhân viên không có email nên chủ cửa hàng là người xác nhận việc đặt lại mật khẩu. */
     private void datLaiMatKhau() {
-        JTextField txtTaiKhoan = new JTextField(view.getTxtTenDangNhap().getText().trim());
+        JTextField txtMaNV = new JTextField(view.getTxtTenDangNhap().getText().trim());
         JPasswordField pwdMoi = new JPasswordField();
         JPasswordField pwdNhapLai = new JPasswordField();
         JTextField txtChu = new JTextField();
         JPasswordField pwdChu = new JPasswordField();
         JPanel form = new JPanel(new GridLayout(0, 1, 0, 4));
-        form.add(new JLabel("Tài khoản cần đặt lại mật khẩu"));
-        form.add(txtTaiKhoan);
+        form.add(new JLabel("Mã nhân viên cần đặt lại mật khẩu"));
+        form.add(txtMaNV);
         form.add(new JLabel("Mật khẩu mới (tối thiểu " + DO_DAI_MAT_KHAU_TOI_THIEU + " ký tự)"));
         form.add(pwdMoi);
         form.add(new JLabel("Nhập lại mật khẩu mới"));
         form.add(pwdNhapLai);
-        form.add(new JLabel("Tài khoản chủ cửa hàng xác nhận"));
+        form.add(new JLabel("Mã nhân viên chủ cửa hàng xác nhận"));
         form.add(txtChu);
         form.add(new JLabel("Mật khẩu chủ cửa hàng"));
         form.add(pwdChu);
@@ -112,9 +112,9 @@ public class DangNhapController {
         if (chon != JOptionPane.OK_OPTION) {
             return;
         }
-        String taiKhoan = txtTaiKhoan.getText().trim();
+        String maNV = DangNhap_Dao.chuanHoaMaNV(txtMaNV.getText());
         String matKhauMoi = new String(pwdMoi.getPassword());
-        String loi = kiemTraMatKhauMoi(taiKhoan, matKhauMoi, new String(pwdNhapLai.getPassword()));
+        String loi = kiemTraMatKhauMoi(maNV, matKhauMoi, new String(pwdNhapLai.getPassword()));
         if (loi != null) {
             JOptionPane.showMessageDialog(view, loi, "Đặt lại mật khẩu", JOptionPane.WARNING_MESSAGE);
             return;
@@ -124,11 +124,11 @@ public class DangNhapController {
             if (chu == null || chu.getVaiTro() != VaiTro.CHU_CUA_HANG) {
                 JOptionPane.showMessageDialog(view, "Không xác nhận được tài khoản chủ cửa hàng.",
                         "Đặt lại mật khẩu", JOptionPane.WARNING_MESSAGE);
-            } else if (!dao.datLaiMatKhau(taiKhoan, matKhauMoi, chu.getTenDangNhap())) {
-                JOptionPane.showMessageDialog(view, "Không tìm thấy tài khoản " + taiKhoan + ".",
+            } else if (!dao.datLaiMatKhau(maNV, matKhauMoi, chu.getMaNV())) {
+                JOptionPane.showMessageDialog(view, "Không tìm thấy tài khoản của nhân viên " + maNV + ".",
                         "Đặt lại mật khẩu", JOptionPane.WARNING_MESSAGE);
             } else {
-                JOptionPane.showMessageDialog(view, "Đã đặt lại mật khẩu cho " + taiKhoan + ".");
+                JOptionPane.showMessageDialog(view, "Đã đặt lại mật khẩu cho " + maNV + ".");
             }
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(view, "Không kết nối được CSDL.\n" + ex.getMessage(),
@@ -137,9 +137,9 @@ public class DangNhapController {
     }
 
     /** Trả về thông báo lỗi, hoặc null khi hợp lệ. */
-    public static String kiemTraMatKhauMoi(String taiKhoan, String matKhauMoi, String nhapLai) {
-        if (taiKhoan.isEmpty()) {
-            return "Vui lòng nhập tài khoản cần đặt lại mật khẩu.";
+    public static String kiemTraMatKhauMoi(String maNV, String matKhauMoi, String nhapLai) {
+        if (maNV == null || maNV.trim().isEmpty()) {
+            return "Vui lòng nhập mã nhân viên cần đặt lại mật khẩu.";
         }
         if (matKhauMoi.length() < DO_DAI_MAT_KHAU_TOI_THIEU) {
             return "Mật khẩu mới phải có tối thiểu " + DO_DAI_MAT_KHAU_TOI_THIEU + " ký tự.";

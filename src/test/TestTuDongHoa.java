@@ -1,9 +1,8 @@
 package test;
 
-import controller.QLTaiKhoanController;
+import dao.DangNhap_Dao;
 import dao.PhieuNhapKho_Dao;
 import dao.PhieuTiepNhanVaSuaChua_Dao;
-import dao.TaiKhoan_Dao;
 import entity.ChiTietNhapKho;
 import entity.DichVu;
 import entity.HinhThucKhuyenMai;
@@ -101,21 +100,11 @@ public class TestTuDongHoa {
     }
 
     private static void kiemTraTenDangNhap() throws Exception {
-        dung("Nguyễn Tuấn Vũ", "vunt".equals(QLTaiKhoanController.taoTenDangNhap("Nguyễn Tuấn Vũ")));
-        dung("Tên một chữ ngắn vẫn đủ 3 ký tự", "an01".equals(QLTaiKhoanController.taoTenDangNhap("An")));
-        dung("Trần Thị Tường Vân", "vanttt".equals(QLTaiKhoanController.taoTenDangNhap("Trần Thị Tường Vân")));
-        dung("Chữ đ và Đ", "dungdd".equals(QLTaiKhoanController.taoTenDangNhap("Đỗ Đức Dũng"))
-                && "dinhd".equals(QLTaiKhoanController.taoTenDangNhap("đặng Đình")));
-        dung("Một từ", "vy01".equals(QLTaiKhoanController.taoTenDangNhap("Vy")) && "thuy".equals(QLTaiKhoanController.taoTenDangNhap("  Thủy ")));
-        dung("Khoảng trắng thừa", "anhnxv".equals(QLTaiKhoanController.taoTenDangNhap(" Nguyễn  Xuân Việt  Anh ")));
-        dung("Rỗng", "".equals(QLTaiKhoanController.taoTenDangNhap("  ")) && "".equals(QLTaiKhoanController.taoTenDangNhap(null)));
-
-        TaiKhoan_Dao dao = new TaiKhoan_Dao();
-        dung("Tên còn trống giữ nguyên", "vunt".equals(QLTaiKhoanController.tenDangNhapConTrong("vunt")));
-        dung("Tên trùng thêm số 2", "admin2".equals(QLTaiKhoanController.tenDangNhapConTrong("admin")));
-        dung("Không phân biệt hoa thường", "ADMIN2".equals(QLTaiKhoanController.tenDangNhapConTrong("ADMIN")));
-        dung("Tên gốc chưa có dù có tên bắt đầu giống", "ktv".equals(QLTaiKhoanController.tenDangNhapConTrong("ktv"))
-                && "ktv012".equals(QLTaiKhoanController.tenDangNhapConTrong("ktv01")));
+        dung("Chuẩn hóa mã đầy đủ", "NV0001".equals(DangNhap_Dao.chuanHoaMaNV("NV0001")));
+        dung("Chuẩn hóa mã 3 chữ số", "NV0001".equals(DangNhap_Dao.chuanHoaMaNV("NV001")));
+        dung("Chuẩn hóa mã chữ thường và khoảng trắng", "NV0006".equals(DangNhap_Dao.chuanHoaMaNV("  nv6  ")));
+        dung("Giữ nguyên mã không theo mẫu số", "NVT1".equals(DangNhap_Dao.chuanHoaMaNV(" NVT1 ")));
+        dung("Rỗng và null", "".equals(DangNhap_Dao.chuanHoaMaNV("  ")) && "".equals(DangNhap_Dao.chuanHoaMaNV(null)));
     }
 
     private static void kiemTraPhieuKhongPhuTungDuKien() throws Exception {

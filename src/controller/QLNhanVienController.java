@@ -65,16 +65,7 @@ public class QLNhanVienController {
         view.getTxtTimKiem().addActionListener(e -> load());
         view.getBtnTaiDuLieu().addActionListener(e -> load());
         view.getBtnLuu().addActionListener(e -> save());
-        // Tick "Làm được" thì điền sẵn số phút chuẩn của dịch vụ.
-        view.getKyNangModel().addTableModelListener(e -> {
-            int dong = e.getFirstRow();
-            if (e.getType() == javax.swing.event.TableModelEvent.UPDATE && e.getColumn() == 0
-                    && dong >= 0 && dong < dichVu.size()
-                    && Boolean.TRUE.equals(view.getKyNangModel().getValueAt(dong, 0))
-                    && String.valueOf(view.getKyNangModel().getValueAt(dong, 2)).trim().isEmpty()) {
-                view.getKyNangModel().setValueAt(dichVu.get(dong).getThoiGianChuan(), dong, 2);
-            }
-        });
+
         view.getBtnThemNhanVien().addActionListener(e -> {
             selectedId = null;
             view.getTxtMaNV().setText("");
@@ -187,14 +178,11 @@ public class QLNhanVienController {
             view.hienLoiKyNang(null);
             javax.swing.table.DefaultTableModel model = view.getKyNangModel();
             for (int i = 0; i < model.getRowCount(); i++) {
-                model.setValueAt("", i, 2);
                 model.setValueAt(false, i, 0);
             }
             for (KyNang kyNang : dao.findKyNang(maNV)) {
                 for (int i = 0; i < dichVu.size(); i++) {
                     if (dichVu.get(i).equals(kyNang.getDichVu())) {
-                        // Điền số phút trước khi tick để không bị thay bằng số phút chuẩn.
-                        model.setValueAt(kyNang.getThoiGianPhut(), i, 2);
                         model.setValueAt(true, i, 0);
                     }
                 }
@@ -205,22 +193,15 @@ public class QLNhanVienController {
         }
     }
 
-    /** Đọc các dòng đã tick; trả về null và báo lỗi lên form khi số phút không hợp lệ. */
+    /** Đọc các dòng đã tick. */
     private List<KyNang> docKyNang(NhanVien employee) {
         if (view.getTblKyNang().isEditing()) {
             view.getTblKyNang().getCellEditor().stopCellEditing();
         }
         List<KyNang> ketQua = new ArrayList<>();
         for (int i = 0; i < dichVu.size(); i++) {
-            if (!Boolean.TRUE.equals(view.getKyNangModel().getValueAt(i, 0))) {
-                continue;
-            }
-            try {
-                ketQua.add(new KyNang(employee, dichVu.get(i),
-                        Integer.parseInt(String.valueOf(view.getKyNangModel().getValueAt(i, 2)).trim())));
-            } catch (IllegalArgumentException ex) {
-                view.hienLoiKyNang("Số phút của \"" + dichVu.get(i).getTenDichVu() + "\" phải là số nguyên lớn hơn 0.");
-                return null;
+            if (Boolean.TRUE.equals(view.getKyNangModel().getValueAt(i, 0))) {
+                ketQua.add(new KyNang(employee, dichVu.get(i)));
             }
         }
         return ketQua;

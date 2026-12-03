@@ -355,12 +355,14 @@ public class TestNghiepVuTiepNhan {
 
     private static void kiemTraDatLaiMatKhauCsdl() throws Exception {
         DangNhap_Dao dao = new DangNhap_Dao();
-        dung("Đặt lại mật khẩu", dao.datLaiMatKhau("ktv02", "matkhaumoi", "admin"));
-        dung("Đăng nhập bằng mật khẩu mới", dao.xacThuc("ktv02", "matkhaumoi") != null);
-        dung("Mật khẩu cũ hết hiệu lực", dao.xacThuc("ktv02", "123456") == null);
-        dung("Tài khoản không tồn tại", !dao.datLaiMatKhau("khongco", "matkhaumoi", "admin"));
-        dung("Đặt lại có nhật ký, không lộ mật khẩu", tonTaiNhatKy("Đặt lại mật khẩu", "ktv02", null, null, "admin"));
-        dao.datLaiMatKhau("ktv02", "123456", "admin");
+        dung("Đặt lại mật khẩu", dao.datLaiMatKhau("NV0006", "MatKhauMoi", "NV0001"));
+        dung("Đăng nhập bằng mật khẩu mới", dao.xacThuc("NV0006", "MatKhauMoi") != null);
+        dung("Mật khẩu phân biệt hoa thường", dao.xacThuc("NV0006", "matkhaumoi") == null);
+        dung("Mật khẩu cũ hết hiệu lực", dao.xacThuc("NV0006", "123456") == null);
+        dung("Tài khoản không tồn tại", !dao.datLaiMatKhau("khongco", "MatKhauMoi", "NV0001"));
+        dung("Đặt lại có nhật ký, không lộ mật khẩu", tonTaiNhatKy("Đặt lại mật khẩu", "NV0006", null, null, "NV0001"));
+        dung("Đặt lại theo mã viết tắt", dao.datLaiMatKhau("nv006", "123456", "NV0001"));
+        dung("Đăng nhập lại sau khi khôi phục mật khẩu", dao.xacThuc("NV0006", "123456") != null);
     }
 
     private static ChiTietSuaChua_DichVu dong(TrangThaiTienDo tienDo) {
@@ -371,11 +373,15 @@ public class TestNghiepVuTiepNhan {
 
     private static void kiemTraDangNhapCsdl() throws Exception {
         DangNhap_Dao dao = new DangNhap_Dao();
-        PhienDangNhap phien = dao.xacThuc("letan02", "123456");
+        PhienDangNhap phien = dao.xacThuc("NV0003", "123456");
         dung("Đăng nhập đúng", phien != null && "NV0003".equals(phien.getMaNV()) && phien.getVaiTro() == VaiTro.LE_TAN);
-        dung("Sai mật khẩu", dao.xacThuc("letan02", "sai") == null);
-        dung("Mật khẩu phân biệt hoa thường", dao.xacThuc("admin", "ADMIN123") == null);
-        dung("Chuỗi SQL injection không vào được", dao.xacThuc("admin' --", "x") == null && dao.xacThuc("admin", "' OR '1'='1") == null);
+        PhienDangNhap phien3 = dao.xacThuc("NV003", "123456");
+        dung("Đăng nhập mã 3 chữ số tự chuẩn hóa", phien3 != null && "NV0003".equals(phien3.getMaNV()));
+        PhienDangNhap phienThuong = dao.xacThuc("  nv3 ", "123456");
+        dung("Đăng nhập mã chữ thường không đủ số 0 tự chuẩn hóa", phienThuong != null && "NV0003".equals(phienThuong.getMaNV()));
+        dung("Từ chối tên đăng nhập cũ", dao.xacThuc("admin", "123456") == null && dao.xacThuc("letan02", "123456") == null);
+        dung("Sai mật khẩu", dao.xacThuc("NV0003", "sai") == null);
+        dung("Chuỗi SQL injection không vào được", dao.xacThuc("NV0001' --", "x") == null && dao.xacThuc("NV0001", "' OR '1'='1") == null);
     }
 
     private static void kiemTraPhieuCsdl() throws Exception {

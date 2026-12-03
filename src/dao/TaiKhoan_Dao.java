@@ -12,10 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
 /** Tài khoản và nhật ký đi cùng. Không bao giờ ghi giá trị mật khẩu vào nhật ký. */
 public class TaiKhoan_Dao {
@@ -73,21 +70,6 @@ public class TaiKhoan_Dao {
             }
         }
         return ketQua;
-    }
-
-    /** Các tên đăng nhập (chữ thường) bắt đầu bằng goc, đọc trong một truy vấn. */
-    public Set<String> tenDangNhapBatDauBang(String goc) throws SQLException {
-        Set<String> daCo = new HashSet<>();
-        try (Connection connection = ConnectDB.getConnection();
-                PreparedStatement statement = connection.prepareStatement("SELECT tenDangNhap FROM TaiKhoan WHERE tenDangNhap LIKE ?")) {
-            statement.setString(1, goc + "%");
-            try (ResultSet rs = statement.executeQuery()) {
-                while (rs.next()) {
-                    daCo.add(rs.getString(1).toLowerCase(Locale.ROOT));
-                }
-            }
-        }
-        return daCo;
     }
 
     public boolean exists(String tenDangNhap) throws SQLException {

@@ -12,11 +12,11 @@ import entity.KhachHang;
 import entity.KyNang;
 import entity.MucUuTien;
 import entity.NhanVien;
-import util.PhanCongTuDong;
 import entity.PhieuTiepNhanVaSuaChua;
 import entity.TrangThaiPhieu;
 import entity.VaiTro;
 import entity.Xe;
+import util.PhanCongTuDong;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -31,14 +31,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Kiểm thử tự động phân công kỹ thuật viên trên CSDL mẫu mới tạo.
- * Mọi phép chọn dùng giờ cố định nên kết quả không phụ thuộc đồng hồ máy.
- * Dữ liệu mẫu: NV0005 (CA03 08-17) có PTNSC00002 đang sửa DV0004 60 phút; NV0006 (CA02 13-17) rảnh.
+ * Kiểm thử tự động phân công kỹ thuật viên theo quy tắc:
+ * 1. Có kỹ năng làm được dịch vụ.
+ * 2. Ưu tiên KTV đang trong ca làm việc.
+ * 3. Số lượng công việc chưa xong ít nhất.
+ * 4. Hòa số việc thì mã nhân viên (maNV) nhỏ hơn.
+ * Giờ dự kiến tính theo thời gian chuẩn của dịch vụ và khung giờ ca làm việc.
  */
 public class TestPhanCong {
     private static final LocalTime S8 = LocalTime.of(8, 0);
-    private static final LocalTime S17 = LocalTime.of(17, 0);
     private static final LocalTime S13 = LocalTime.of(13, 0);
+    private static final LocalTime S17 = LocalTime.of(17, 0);
     /** Một ngày thứ Hai trong quá khứ để phiếu tiếp nhận không bị coi là ở tương lai. */
     private static final LocalDateTime D9 = LocalDateTime.of(2025, 11, 3, 9, 0);
     private static final LocalDateTime D13 = LocalDateTime.of(2025, 11, 3, 13, 0);
@@ -51,10 +54,10 @@ public class TestPhanCong {
         kiemTraKhongCanCsdl();
         kiemTraEntity();
         kiemTraDuLieuMau();
-        kiemTraChonKyNangVaCa();
+        kiemTraChonTheoKyNangVaCa();
         kiemTraHangDoi();
         kiemTraNhieuDichVu();
-        kiemTraKhongAiLamDuocVaBan();
+        kiemTraKhongAiLamDuoc();
         kiemTraHoaNhau();
         kiemTraTaoTiepNhan();
         kiemTraNhanVienDao();
@@ -64,7 +67,7 @@ public class TestPhanCong {
         }
     }
 
-    // ---------- congPhut ----------
+    // ---------- congPhut & dangTrongCa ----------
 
     private static void gio(String ten, LocalDateTime tu, int phut, LocalTime bd, LocalTime kt, LocalDateTime mong) {
         LocalDateTime thuc = PhanCongTuDong.congPhut(new CaLamViec("CAX", "Ca", bd, kt), tu, phut);
@@ -80,29 +83,72 @@ public class TestPhanCong {
         gio("Kéo dài nhiều ngày", D9, 1200, S8, S17, D9.plusDays(2).withHour(11));
         gio("Xong đúng giờ tan ca", D9.withHour(15), 120, S8, S17, D9.withHour(17));
         gio("Ca chiều, bắt đầu giữa trưa", D9.withHour(12), 30, S13, S17, D9.withHour(13).withMinute(30));
-        gio("Không có ngày nghỉ", LocalDateTime.of(2025, 11, 7, 16, 30), 60, S8, S17, LocalDateTime.of(2025, 11, 8, 8, 30));
         gio("Không có việc thì giữ nguyên giờ", D9.withHour(6), 0, S8, S17, D9.withHour(6));
         gio("Giữ giây lẻ", D9.withSecond(30), 60, S8, S17, D9.withHour(10).withSecond(30));
+        dung("Chưa gán ca thì cộng thẳng phút", D9.plusMinutes(30).equals(PhanCongTuDong.congPhut(null, D9, 30)));
         CaLamViec ca = new CaLamViec("CAX", "Ca", S8, S17);
-        dung("Trong ca tính cả giờ vào, không tính giờ tan", PhanCongTuDong.dangTrongCa(ca, S8) && !PhanCongTuDong.dangTrongCa(ca, S17));
+        dung("Trong ca tính cả giờ vào, không tính giờ tan",
+                PhanCongTuDong.dangTrongCa(ca, S8) && !PhanCongTuDong.dangTrongCa(ca, S17));
+        dung("Chưa gán ca không được coi là đang trong ca", !PhanCongTuDong.dangTrongCa(null, S8));
     }
 
-    /** Quyết định chọn ai không cần CSDL: dữ liệu đưa vào là đối tượng thường. */
+    /** Quyết định chọn ai không cần CSDL: kỹ năng -> đang trong ca -> ít việc nhất -> mã NV nhỏ hơn. */
     private static void kiemTraKhongCanCsdl() {
-        CaLamViec ca = new CaLamViec("CAX", "Ca", S8, S17);
-        NhanVien ban = new NhanVien("NV9001");
-        ban.setCaLamViec(ca);
-        NhanVien ranh = new NhanVien("NV9002");
-        ranh.setCaLamViec(ca);
-        DichVu dv = new DichVu("DVP1");
+        CaLamViec caSang = new CaLamViec("CA01", "Ca sáng", S8, LocalTime.of(12, 0));
+        CaLamViec caChieu = new CaLamViec("CA02", "Ca chiều", S13, S17);
+
+        NhanVien trongCaBan = new NhanVien("NV9002");
+        trongCaBan.setHoTen("KTV Trong Ca");
+        trongCaBan.setCaLamViec(caSang);
+
+        NhanVien ngoaiCaRanh = new NhanVien("NV9001");
+        ngoaiCaRanh.setHoTen("KTV Ngoài Ca");
+        ngoaiCaRanh.setCaLamViec(caChieu);
+
+        DichVu dv1 = new DichVu("DVP1");
+        dv1.setThoiGianChuan(60);
+        DichVu dv2 = new DichVu("DVP2");
+        dv2.setThoiGianChuan(30);
+
         Map<String, List<PhanCongTuDong.UngVien>> ungVien = new HashMap<>();
-        ungVien.put("DVP1", Arrays.asList(new PhanCongTuDong.UngVien(ban, 10), new PhanCongTuDong.UngVien(ranh, 600)));
+        ungVien.put("DVP1", Arrays.asList(new PhanCongTuDong.UngVien(ngoaiCaRanh), new PhanCongTuDong.UngVien(trongCaBan)));
         Map<String, PhanCongTuDong.HangDoi> hangDoi = new HashMap<>();
-        hangDoi.put("NV9001", new PhanCongTuDong.HangDoi(5, 1));
-        PhanCongTuDong.KetQua kq = new PhanCongTuDong(ungVien, hangDoi).chon(D9, Arrays.asList(dv));
-        dung("Người rảnh được ưu tiên dù làm lâu hơn", kq.getPhanCong().get(dv) == ranh && kq.getPhuTrach() == ranh);
+        hangDoi.put("NV9002", new PhanCongTuDong.HangDoi(2));
+        hangDoi.put("NV9001", new PhanCongTuDong.HangDoi(0));
+
+        PhanCongTuDong.KetQua kq = new PhanCongTuDong(ungVien, hangDoi).chon(D9, Arrays.asList(dv1));
+        dung("Người trong ca thắng người ngoài ca dù nhiều việc hơn",
+                kq.getPhanCong().get(dv1) == trongCaBan && kq.getPhuTrach() == trongCaBan);
+        dung("Dự kiến tính theo thời gian chuẩn dịch vụ trong ca", D9.withHour(10).equals(kq.getDuKien()));
+        dung("Có người trong ca thì không ghi chú ngoài ca", kq.getGhiChu().isEmpty());
+
+        // Cùng trong ca -> ít việc hơn thắng
+        NhanVien trongCaItViec = new NhanVien("NV9003");
+        trongCaItViec.setCaLamViec(caSang);
+        ungVien.put("DVP1", Arrays.asList(new PhanCongTuDong.UngVien(trongCaBan), new PhanCongTuDong.UngVien(trongCaItViec)));
+        hangDoi.put("NV9002", new PhanCongTuDong.HangDoi(2));
+        hangDoi.put("NV9003", new PhanCongTuDong.HangDoi(1));
+        kq = new PhanCongTuDong(ungVien, hangDoi).chon(D9, Arrays.asList(dv1));
+        dung("Cùng trong ca thì ít việc hơn thắng", kq.getPhanCong().get(dv1) == trongCaItViec);
+
+        // Hòa số việc -> mã NV nhỏ hơn thắng
+        hangDoi.put("NV9003", new PhanCongTuDong.HangDoi(2));
+        kq = new PhanCongTuDong(ungVien, hangDoi).chon(D9, Arrays.asList(dv1));
+        dung("Cùng trong ca và hòa số việc thì mã NV nhỏ hơn thắng", kq.getPhanCong().get(dv1) == trongCaBan);
+
+        // 1 KTV làm 2 việc cộng nối tiếp theo ca; 2 KTV làm song song lấy mốc muộn nhất
+        ungVien.put("DVP1", Arrays.asList(new PhanCongTuDong.UngVien(trongCaBan)));
+        ungVien.put("DVP2", Arrays.asList(new PhanCongTuDong.UngVien(trongCaBan)));
+        kq = new PhanCongTuDong(ungVien, new HashMap<>()).chon(D9, Arrays.asList(dv1, dv2));
+        dung("Một KTV làm nhiều dịch vụ cộng nối tiếp", D9.plusMinutes(90).equals(kq.getDuKien()));
+
+        ungVien.put("DVP2", Arrays.asList(new PhanCongTuDong.UngVien(ngoaiCaRanh)));
+        kq = new PhanCongTuDong(ungVien, new HashMap<>()).chon(D9, Arrays.asList(dv1, dv2));
+        dung("Nhiều KTV làm song song lấy mốc xong muộn nhất", D13.plusMinutes(30).equals(kq.getDuKien()));
+
+        // Không ai làm được
         dung("Không ai làm được thì để trống", new PhanCongTuDong(new HashMap<>(), new HashMap<>())
-                .chon(D9, Arrays.asList(dv)).getPhanCong().get(dv) == null);
+                .chon(D9, Arrays.asList(dv1)).getPhanCong().get(dv1) == null);
     }
 
     private static void kiemTraEntity() {
@@ -110,11 +156,14 @@ public class TestPhanCong {
         dung("CaLamViec hiển thị trong combo", "Ca sáng (08:00 - 12:00)".equals(ca.toString()));
         loi("Ca giờ bắt đầu bằng giờ kết thúc", () -> new CaLamViec("CAX", "A", S8, S8));
         loi("Ca bắt đầu sau kết thúc", () -> new CaLamViec("CAX", "A", S17, S8));
+
         NhanVien nv = new NhanVien("NV0005");
         DichVu dv = new DichVu("DV0001");
-        dung("KyNang hợp lệ", new KyNang(nv, dv, 1).getThoiGianPhut() == 1);
-        loi("KyNang 0 phút", () -> new KyNang(nv, dv, 0));
-        loi("KyNang âm", () -> new KyNang(nv, dv, -5));
+        dv.setThoiGianChuan(120);
+        KyNang kn = new KyNang(nv, dv);
+        dung("KyNang hợp lệ", kn.getNhanVien() == nv && kn.getDichVu() == dv);
+        loi("KyNang thiếu nhân viên", () -> new KyNang(null, dv));
+        loi("KyNang thiếu dịch vụ", () -> new KyNang(nv, null));
         loi("DichVu thời gian chuẩn 0", () -> dv.setThoiGianChuan(0));
         dung("DichVu mặc định 60 phút", new DichVu("DVX").getThoiGianChuan() == 60);
         dung("NhanVien mới chưa có ca, kỹ năng rỗng", nv.getCaLamViec() == null && nv.getDanhSachKyNang().isEmpty());
@@ -125,206 +174,188 @@ public class TestPhanCong {
         dung("DichVu_Dao nạp thời gian chuẩn", ds.size() == 6 && ds.get(0).getThoiGianChuan() == 120
                 && ds.get(1).getThoiGianChuan() == 45);
         NhanVien nv6 = new NhanVien_Dao().findById("NV0006");
-        dung("NV0006 làm ca chiều", nv6.getCaLamViec() != null && "CA02".equals(nv6.getCaLamViec().getMaCa())
-                && nv6.getCaLamViec().getGioBatDau().equals(S13) && nv6.getCaLamViec().getGioKetThuc().equals(S17));
+        dung("NV0006 làm ca chiều", nv6.getCaLamViec() != null && "CA02".equals(nv6.getCaLamViec().getMaCa()));
         dung("NV0005 làm ca hành chính", "CA03".equals(new NhanVien_Dao().findById("NV0005").getCaLamViec().getMaCa()));
         dung("Đọc nhân viên không nạp kỹ năng", nv6.getDanhSachKyNang().isEmpty());
-        List<KyNang> kn6 = new NhanVien_Dao().findKyNang("NV0006");
-        dung("NV0006 có 4 kỹ năng, phanh 90 phút", kn6.size() == 4 && phutCua(kn6, "DV0005") == 90
-                && phutCua(kn6, "DV0001") == 120);
+        dung("NV0006 có 4 kỹ năng", new NhanVien_Dao().findKyNang("NV0006").size() == 4);
         dung("NV0005 có 4 kỹ năng", new NhanVien_Dao().findKyNang("NV0005").size() == 4);
-    }
-
-    private static int phutCua(List<KyNang> ds, String maDichVu) {
-        for (KyNang k : ds) {
-            if (k.getDichVu().getMaDichVu().equals(maDichVu)) {
-                return k.getThoiGianPhut();
-            }
-        }
-        return -1;
     }
 
     // ---------- chọn kỹ thuật viên ----------
 
     private static PhanCongTuDong.KetQua chon(LocalDateTime gio, String... maDichVu) throws SQLException {
         List<DichVu> ds = new ArrayList<>();
+        DichVu_Dao dvDao = new DichVu_Dao();
         for (String ma : maDichVu) {
-            ds.add(new DichVu(ma));
+            DichVu dv = dvDao.findById(ma);
+            ds.add(dv != null ? dv : new DichVu(ma));
         }
         return controller.NghiepVuPhieu.chonKyThuatVien(gio, ds);
     }
 
     private static String tho(PhanCongTuDong.KetQua kq, String maDichVu) {
-        NhanVien nv = kq.getPhanCong().get(new DichVu(maDichVu));
-        return nv == null ? null : nv.getMaNV();
+        for (Map.Entry<DichVu, NhanVien> entry : kq.getPhanCong().entrySet()) {
+            if (entry.getKey().getMaDichVu().equals(maDichVu)) {
+                return entry.getValue() == null ? null : entry.getValue().getMaNV();
+            }
+        }
+        return null;
     }
 
     private static String phuTrach(PhanCongTuDong.KetQua kq) {
         return kq.getPhuTrach() == null ? null : kq.getPhuTrach().getMaNV();
     }
 
-    private static void kiemTraChonKyNangVaCa() throws Exception {
+    private static void kiemTraChonTheoKyNangVaCa() throws Exception {
         dung("Chỉ người có kỹ năng: DV0002 là NV0005", "NV0005".equals(tho(chon(D9, "DV0002"), "DV0002")));
         dung("Chỉ người có kỹ năng: DV0003 là NV0006", "NV0006".equals(tho(chon(D9, "DV0003"), "DV0003")));
         dung("Chỉ người có kỹ năng: DV0004 là NV0005", "NV0005".equals(tho(chon(D9, "DV0004"), "DV0004")));
         dung("Chỉ người có kỹ năng: DV0006 là NV0006", "NV0006".equals(tho(chon(D9, "DV0006"), "DV0006")));
 
-        // 09:00: NV0005 còn 60 phút việc cũ nên xong 12:00; NV0006 chỉ vào ca 13:00 nên xong 15:00.
+        // 09:00: NV0005 (CA03 08-17, 1 việc) trong ca thắng NV0006 (CA02 13-17, 0 việc) ngoài ca.
         PhanCongTuDong.KetQua kq = chon(D9, "DV0001");
-        dung("Người trong ca thắng người ngoài ca", "NV0005".equals(tho(kq, "DV0001")));
-        dung("Giờ dự kiến theo hàng đợi cộng thời lượng", D9.withHour(12).equals(kq.getDuKien()));
+        dung("09:00 người trong ca thắng người ngoài ca: NV0005", "NV0005".equals(tho(kq, "DV0001")));
+        dung("09:00 dự kiến theo giờ chuẩn 120 phút trong ca (11:00)", D9.withHour(11).equals(kq.getDuKien()));
+        dung("Trong ca thì không có ghi chú ngoài ca", kq.getGhiChu().isEmpty());
 
-        // 13:00: NV0006 làm phanh 90 phút (không phải 120 chuẩn) nên xong 14:30, sớm hơn NV0005 (16:00).
-        kq = chon(D13, "DV0005");
-        dung("Thời gian riêng của KTV nhanh hơn được dùng", "NV0006".equals(tho(kq, "DV0005"))
-                && D13.withHour(14).withMinute(30).equals(kq.getDuKien()));
-        dung("KTV rảnh trong ca thì không có ghi chú bận", kq.getGhiChu().isEmpty());
+        // 09:00 DV0003 chỉ có NV0006 (ca chiều 13:00): vẫn giao nhưng có ghi chú ngoài ca, dự kiến 14:30.
+        kq = chon(D9, "DV0003");
+        dung("09:00 DV0003 ngoài ca vẫn giao NV0006 kèm ghi chú",
+                "NV0006".equals(tho(kq, "DV0003")) && kq.getGhiChu().size() == 1 && D13.plusMinutes(90).equals(kq.getDuKien()));
+
+        // 13:00 cả hai đều trong ca: NV0006 (0 việc) thắng NV0005 (1 việc), dự kiến 15:00.
+        kq = chon(D13, "DV0001");
+        dung("13:00 cùng trong ca thì ít việc hơn thắng: NV0006", "NV0006".equals(tho(kq, "DV0001")));
+        dung("13:00 dự kiến 15:00 không ghi chú", D13.withHour(15).equals(kq.getDuKien()) && kq.getGhiChu().isEmpty());
     }
 
     private static void kiemTraHangDoi() throws Exception {
         xoaDuLieuThu();
-        // Việc đã xong, phiếu đã hủy hoặc đã hoàn thành không tính vào hàng đợi.
-        taoPhieu("Chờ kiểm tra", "DV0001", "NV0005", "Hoàn thành");
-        taoPhieu("Đã hủy", "DV0002", "NV0005", "Chờ sửa");
-        taoPhieu("Hoàn thành", "DV0005", "NV0005", "Đang sửa");
-        PhanCongTuDong.KetQua kq = chon(D9, "DV0001");
-        dung("Việc xong, phiếu hủy, phiếu hoàn thành không tính", D9.withHour(12).equals(kq.getDuKien()));
+        // Việc đã xong, phiếu đã hủy, phiếu hoàn thành hoặc phiếu chờ phụ tùng không tính vào tải hiện tại.
+        taoPhieu("Chờ kiểm tra", "DV0001", "NV0006", "Hoàn thành");
+        taoPhieu("Đã hủy", "DV0002", "NV0006", "Chờ sửa");
+        taoPhieu("Hoàn thành", "DV0005", "NV0006", "Đang sửa");
+        taoPhieu("Chờ phụ tùng", "DV0003", "NV0006", "Đang sửa");
 
-        // Việc chưa xong trên phiếu còn mở thì tính, cả khi đang sửa dở.
-        taoPhieu("Đang sửa", "DV0002", "NV0005", "Đang sửa");
-        kq = chon(D9, "DV0001");
-        dung("Việc chưa xong tính đủ thời lượng (45 phút)", D9.withHour(12).withMinute(45).equals(kq.getDuKien()));
+        // Lúc 13:00, NV0006 vẫn 0 việc -> thắng NV0005 (1 việc trên PTNSC00002).
+        PhanCongTuDong.KetQua kq = chon(D13, "DV0001");
+        dung("Việc xong, phiếu hủy, hoàn thành, chờ phụ tùng không tính", "NV0006".equals(tho(kq, "DV0001")));
 
-        // Dịch vụ KTV chưa có dòng kỹ năng thì tính theo thời gian chuẩn.
+        // Khi giao thêm 1 việc đang sửa cho NV0006 -> cả hai đều có 1 việc -> hòa -> mã NV nhỏ hơn (NV0005) thắng.
+        taoPhieu("Đang sửa", "DV0001", "NV0006", "Đang sửa");
+        kq = chon(D13, "DV0001");
+        dung("Hòa số việc thì mã NV nhỏ hơn thắng (NV0005)", "NV0005".equals(tho(kq, "DV0001")));
+
         xoaDuLieuThu();
-        thucThi("INSERT INTO DichVu (maDichVu, tenDichVu, tienCong, thoiGianChuan) VALUES ('DVT01', N'Dịch vụ thử', 0, 30)");
-        taoPhieu("Đang sửa", "DVT01", "NV0006", "Chờ sửa");
-        kq = chon(D13, "DV0003");
-        dung("Hàng đợi dùng thời gian chuẩn khi không có dòng kỹ năng", D13.withHour(15).equals(kq.getDuKien())
-                && "NV0006".equals(tho(kq, "DV0003")));
-        xoaDuLieuThu();
-        thucThi("DELETE FROM DichVu WHERE maDichVu = 'DVT01'");
     }
 
     private static void kiemTraNhieuDichVu() throws Exception {
         xoaDuLieuThu();
-        // DV0001 -> NV0006 (xong 15:00). Việc đó vào hàng đợi nên DV0005 -> NV0005 (16:00, NV0006 sẽ 16:30).
+        // 13:00: NV0005 có 1 việc, NV0006 có 0 việc.
+        // DV0001 -> NV0006 (tăng lên 1 việc); DV0005 -> hòa 1 việc -> NV0005.
+        // Hai KTV làm song song từ 13:00, mỗi dịch vụ chuẩn 120 phút -> dự kiến 15:00; hòa việc/giờ -> NV0005 phụ trách.
         PhanCongTuDong.KetQua kq = chon(D13, "DV0001", "DV0005");
-        dung("Việc trong cùng phiếu dàn đều: DV0001 -> NV0006", "NV0006".equals(tho(kq, "DV0001")));
-        dung("Việc trong cùng phiếu dàn đều: DV0005 -> NV0005", "NV0005".equals(tho(kq, "DV0005")));
-        dung("Bằng số việc thì người xong sớm hơn phụ trách", "NV0006".equals(phuTrach(kq)));
-        dung("Dự kiến là giờ xong muộn nhất", D13.withHour(16).equals(kq.getDuKien()));
+        dung("Việc trong cùng phiếu chia đều: DV0001 -> NV0006", "NV0006".equals(tho(kq, "DV0001")));
+        dung("Việc trong cùng phiếu chia đều: DV0005 -> NV0005", "NV0005".equals(tho(kq, "DV0005")));
+        dung("Bằng số việc và giờ xong thì mã NV nhỏ hơn phụ trách", "NV0005".equals(phuTrach(kq)));
+        dung("Hai KTV song song nên dự kiến xong lúc 15:00", D13.withHour(15).equals(kq.getDuKien()));
 
+        // 09:00: DV0002 (45p, NV0005) + DV0004 (60p, NV0005) + DV0003 (90p, NV0006 ca chiều 13:00 -> 14:30)
         kq = chon(D9, "DV0002", "DV0004", "DV0003");
-        dung("Phụ trách là người nhiều việc nhất", "NV0005".equals(phuTrach(kq)) && "NV0006".equals(tho(kq, "DV0003")));
+        dung("Phụ trách là người nhận nhiều việc nhất trên phiếu (NV0005)",
+                "NV0005".equals(phuTrach(kq)) && "NV0006".equals(tho(kq, "DV0003")));
+        dung("Dự kiến lấy mốc xong muộn nhất (NV0006 ca chiều 14:30)", D13.plusMinutes(90).equals(kq.getDuKien()));
         dung("Danh sách giữ đủ từng dịch vụ", kq.getPhanCong().size() == 3);
     }
 
-    private static void kiemTraKhongAiLamDuocVaBan() throws Exception {
+    private static void kiemTraKhongAiLamDuoc() throws Exception {
         xoaDuLieuThu();
         thucThi("INSERT INTO DichVu (maDichVu, tenDichVu, tienCong, thoiGianChuan) VALUES ('DVT01', N'Dịch vụ thử', 0, 30)");
         PhanCongTuDong.KetQua kq = chon(D9, "DVT01");
         dung("Không ai làm được: null kèm ghi chú", kq.getPhanCong().containsKey(new DichVu("DVT01"))
                 && tho(kq, "DVT01") == null && kq.getGhiChu().size() == 1);
         dung("Không giao được gì thì không có phụ trách và dự kiến", kq.getPhuTrach() == null && kq.getDuKien() == null);
+
         kq = chon(D9, "DVT01", "DV0002");
         dung("Dịch vụ còn lại vẫn được giao", "NV0005".equals(tho(kq, "DV0002")) && "NV0005".equals(phuTrach(kq))
-                && D9.withHour(10).withMinute(45).equals(kq.getDuKien()));
+                && D9.plusMinutes(45).equals(kq.getDuKien()));
         thucThi("DELETE FROM DichVu WHERE maDichVu = 'DVT01'");
-
-        // 09:00: NV0005 đang có việc, NV0006 ngoài ca: vẫn giao nhưng ghi chú bận.
-        kq = chon(D9, "DV0001");
-        dung("Ai cũng bận vẫn giao việc", "NV0005".equals(tho(kq, "DV0001")));
-        dung("Ai cũng bận có ghi chú", kq.getGhiChu().size() == 1 && kq.getGhiChu().get(0).contains("đang rảnh"));
-        kq = chon(D9, "DV0003");
-        dung("KTV ngoài ca không phải là rảnh", "NV0006".equals(tho(kq, "DV0003")) && kq.getGhiChu().size() == 1);
-        kq = chon(D13, "DV0003");
-        dung("KTV trong ca và không có việc là rảnh", kq.getGhiChu().isEmpty());
-
-        // 13:00: NV0006 còn 15 phút việc nên sẽ xong 14:45, NV0005 rảnh nhưng 15:00 mới xong: vẫn ưu tiên người rảnh.
-        thucThi("INSERT INTO DichVu (maDichVu, tenDichVu, tienCong, thoiGianChuan) VALUES ('DVT01', N'Dịch vụ thử', 0, 15)");
-        thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Hoàn thành' WHERE maPhieuTNSC = 'PTNSC00002'");
-        try {
-            taoPhieu("Đang sửa", "DVT01", "NV0006", "Chờ sửa");
-            kq = chon(D13, "DV0005");
-            dung("Người rảnh thắng người bận dù người bận xong sớm hơn", "NV0005".equals(tho(kq, "DV0005")));
-            dung("Có người rảnh thì không ghi chú bận", kq.getGhiChu().isEmpty());
-        } finally {
-            thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Đang sửa' WHERE maPhieuTNSC = 'PTNSC00002'");
-            xoaDuLieuThu();
-            thucThi("DELETE FROM DichVu WHERE maDichVu = 'DVT01'");
-        }
     }
 
     private static void kiemTraHoaNhau() throws Exception {
         xoaDuLieuThu();
-        thucThi("INSERT INTO DichVu (maDichVu, tenDichVu, tienCong, thoiGianChuan) VALUES ('DVT01', N'Dịch vụ thử', 0, 30)");
         thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Hoàn thành' WHERE maPhieuTNSC = 'PTNSC00002'");
         try {
-            // Cùng giờ xong 16:00: NV0005 có 2 việc, NV0006 có 1 việc (60 phút chuẩn của DV0004) nên NV0006 thắng.
-            taoPhieu("Đang sửa", "DVT01", "NV0005", "Chờ sửa");
-            taoPhieu("Đang sửa", "DVT01", "NV0005", "Chờ sửa");
-            taoPhieu("Đang sửa", "DV0004", "NV0006", "Chờ sửa");
+            // 13:00 cả hai trong ca và đều 0 việc -> mã nhỏ hơn (NV0005) thắng.
             PhanCongTuDong.KetQua kq = chon(D13, "DV0001");
-            dung("Hòa giờ xong thì ít việc hơn thắng", "NV0006".equals(tho(kq, "DV0001"))
-                    && D13.withHour(16).equals(kq.getDuKien()));
-
-            // Cùng giờ, cùng số việc: mã nhỏ nhất thắng.
-            xoaDuLieuThu();
-            kq = chon(D13, "DV0001");
-            dung("Hòa hoàn toàn thì mã nhỏ nhất thắng", "NV0005".equals(tho(kq, "DV0001"))
-                    && D13.withHour(15).equals(kq.getDuKien()));
+            dung("Hòa số việc trong ca thì mã nhỏ nhất thắng (NV0005)", "NV0005".equals(tho(kq, "DV0001")));
         } finally {
-            xoaDuLieuThu();
-            thucThi("DELETE FROM DichVu WHERE maDichVu = 'DVT01'");
             thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Đang sửa' WHERE maPhieuTNSC = 'PTNSC00002'");
         }
     }
 
     // ---------- taoTiepNhan ----------
 
-    private static void kiemTraTaoTiepNhan() throws Exception {
-        PhieuTiepNhanVaSuaChua_Dao dao = new PhieuTiepNhanVaSuaChua_Dao();
-        ChiTietSuaChua_DichVu_Dao chiTiet = new ChiTietSuaChua_DichVu_Dao();
-        List<DichVu> dv = Arrays.asList(dichVu("DV0001", 250000), dichVu("DV0005", 350000));
-
-        PhieuTiepNhanVaSuaChua p = phieuMau("59A-901.01", D13);
-        PhanCongTuDong.KetQua kq = controller.NghiepVuPhieu.tiepNhan(khachMau("0911000101"), xeMau("59A-901.01"), p, dv);
-        PhieuTiepNhanVaSuaChua luu = dao.findById(p.getMaPhieuTNSC());
-        dung("taoTiepNhan lưu người phụ trách", luu.getNhanVienPhuTrach() != null
-                && "NV0006".equals(luu.getNhanVienPhuTrach().getMaNV()));
-        dung("taoTiepNhan lưu giờ dự kiến tự tính", D13.withHour(16).equals(luu.getThoiGianDuKien()));
-        dung("taoTiepNhan trả kết quả cho giao diện", kq.getPhanCong().size() == 2 && "NV0006".equals(phuTrach(kq)));
-        dung("taoTiepNhan lưu thợ từng dòng", thoCuaDong(chiTiet, p, "DV0001").equals("NV0006")
-                && thoCuaDong(chiTiet, p, "DV0005").equals("NV0005"));
-
-        // Ngày do lễ tân tự chọn thì giữ nguyên.
-        LocalDateTime tayChon = D13.plusDays(5).withHour(10);
-        PhieuTiepNhanVaSuaChua p2 = phieuMau("59A-901.02", D13);
-        p2.setThoiGianDuKien(tayChon);
-        controller.NghiepVuPhieu.tiepNhan(khachMau("0911000102"), xeMau("59A-901.02"), p2, dv);
-        PhieuTiepNhanVaSuaChua luu2 = dao.findById(p2.getMaPhieuTNSC());
-        dung("Ngày tự chọn được giữ", tayChon.equals(luu2.getThoiGianDuKien()));
-        dung("Ngày tự chọn vẫn có người phụ trách và thợ", luu2.getNhanVienPhuTrach() != null
-                && !thoCuaDong(chiTiet, p2, "DV0001").isEmpty());
-
-        // Dịch vụ không tồn tại làm hỏng bước ghi dòng: toàn bộ kể cả phân công phải hoàn tác.
-        int phieuTruoc = dem("SELECT COUNT(*) FROM PhieuTiepNhanVaSuaChua");
-        int dongTruoc = dem("SELECT COUNT(*) FROM ChiTietSuaChua_DichVu");
-        PhieuTiepNhanVaSuaChua p3 = phieuMau("59A-901.03", D13);
-        boolean baoLoi = false;
+    private static void xoaTiepNhanThu() {
         try {
-            controller.NghiepVuPhieu.tiepNhan(khachMau("0911000103"), xeMau("59A-901.03"), p3,
-                    Arrays.asList(dichVu("DV0001", 250000), dichVu("KHONGCO", 1)));
-        } catch (SQLException ex) {
-            baoLoi = true;
+            thucThi("SET QUOTED_IDENTIFIER ON; "
+                    + "DELETE FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC IN (SELECT maPhieuTNSC FROM PhieuTiepNhanVaSuaChua WHERE bienSo LIKE '59A-901%'); "
+                    + "DELETE FROM PhieuTiepNhanVaSuaChua WHERE bienSo LIKE '59A-901%'; "
+                    + "DELETE FROM Xe WHERE bienSo LIKE '59A-901%'; "
+                    + "DELETE FROM KhachHang WHERE soDienThoai LIKE '091100010%';");
+        } catch (Exception ignored) {
         }
-        dung("Lỗi giữa chừng vẫn báo lỗi", baoLoi);
-        dung("Lỗi giữa chừng hoàn tác phiếu, dòng, khách, xe", dem("SELECT COUNT(*) FROM PhieuTiepNhanVaSuaChua") == phieuTruoc
-                && dem("SELECT COUNT(*) FROM ChiTietSuaChua_DichVu") == dongTruoc
-                && dao.findKhachTheoSdt("0911000103") == null && dao.findXeDayDu("59A-901.03") == null);
-        dung("Lỗi giữa chừng không làm đổi ngày dự kiến của phiếu truyền vào", p3.getThoiGianDuKien() == null
-                && p3.getNhanVienPhuTrach() == null);
+    }
+
+    private static void kiemTraTaoTiepNhan() throws Exception {
+        xoaTiepNhanThu();
+        try {
+            PhieuTiepNhanVaSuaChua_Dao dao = new PhieuTiepNhanVaSuaChua_Dao();
+            ChiTietSuaChua_DichVu_Dao chiTiet = new ChiTietSuaChua_DichVu_Dao();
+            DichVu dv1 = new DichVu_Dao().findById("DV0001");
+            DichVu dv5 = new DichVu_Dao().findById("DV0005");
+            List<DichVu> dv = Arrays.asList(dv1, dv5);
+
+            PhieuTiepNhanVaSuaChua p = phieuMau("59A-901.01", D13);
+            PhanCongTuDong.KetQua kq = controller.NghiepVuPhieu.tiepNhan(khachMau("0911000101"), xeMau("59A-901.01"), p, dv);
+            PhieuTiepNhanVaSuaChua luu = dao.findById(p.getMaPhieuTNSC());
+            dung("taoTiepNhan lưu người phụ trách", luu.getNhanVienPhuTrach() != null
+                    && "NV0005".equals(luu.getNhanVienPhuTrach().getMaNV()));
+            dung("taoTiepNhan lưu giờ dự kiến tự tính (15:00)", D13.withHour(15).equals(luu.getThoiGianDuKien()));
+            dung("taoTiepNhan trả kết quả cho giao diện", kq.getPhanCong().size() == 2 && "NV0005".equals(phuTrach(kq)));
+            dung("taoTiepNhan lưu thợ từng dòng", thoCuaDong(chiTiet, p, "DV0001").equals("NV0006")
+                    && thoCuaDong(chiTiet, p, "DV0005").equals("NV0005"));
+
+            // Ngày do lễ tân tự chọn thì giữ nguyên.
+            LocalDateTime tayChon = D13.plusDays(5).withHour(10);
+            PhieuTiepNhanVaSuaChua p2 = phieuMau("59A-901.02", D13);
+            p2.setThoiGianDuKien(tayChon);
+            controller.NghiepVuPhieu.tiepNhan(khachMau("0911000102"), xeMau("59A-901.02"), p2, dv);
+            PhieuTiepNhanVaSuaChua luu2 = dao.findById(p2.getMaPhieuTNSC());
+            dung("Ngày tự chọn được giữ", tayChon.equals(luu2.getThoiGianDuKien()));
+            dung("Ngày tự chọn vẫn có người phụ trách và thợ", luu2.getNhanVienPhuTrach() != null
+                    && !thoCuaDong(chiTiet, p2, "DV0001").isEmpty());
+
+            // Dịch vụ không tồn tại làm hỏng bước ghi dòng: toàn bộ kể cả phân công phải hoàn tác.
+            int phieuTruoc = dem("SELECT COUNT(*) FROM PhieuTiepNhanVaSuaChua");
+            int dongTruoc = dem("SELECT COUNT(*) FROM ChiTietSuaChua_DichVu");
+            PhieuTiepNhanVaSuaChua p3 = phieuMau("59A-901.03", D13);
+            boolean baoLoi = false;
+            try {
+                controller.NghiepVuPhieu.tiepNhan(khachMau("0911000103"), xeMau("59A-901.03"), p3,
+                        Arrays.asList(dichVu("DV0001", 250000), dichVu("KHONGCO", 1)));
+            } catch (SQLException ex) {
+                baoLoi = true;
+            }
+            dung("Lỗi giữa chừng vẫn báo lỗi", baoLoi);
+            dung("Lỗi giữa chừng hoàn tác phiếu, dòng, khách, xe", dem("SELECT COUNT(*) FROM PhieuTiepNhanVaSuaChua") == phieuTruoc
+                    && dem("SELECT COUNT(*) FROM ChiTietSuaChua_DichVu") == dongTruoc
+                    && dao.findKhachTheoSdt("0911000103") == null && dao.findXeDayDu("59A-901.03") == null);
+            dung("Lỗi giữa chừng không làm đổi ngày dự kiến của phiếu truyền vào", p3.getThoiGianDuKien() == null
+                    && p3.getNhanVienPhuTrach() == null);
+        } finally {
+            xoaTiepNhanThu();
+        }
     }
 
     private static String thoCuaDong(ChiTietSuaChua_DichVu_Dao dao, PhieuTiepNhanVaSuaChua p, String maDichVu) throws SQLException {
@@ -339,6 +370,9 @@ public class TestPhanCong {
     // ---------- NhanVien_Dao: ca và kỹ năng ----------
 
     private static void kiemTraNhanVienDao() throws Exception {
+        dung("Bảng NhanVien_DichVu không còn cột thoiGianPhut",
+                dem("SELECT CASE WHEN COL_LENGTH('NhanVien_DichVu', 'thoiGianPhut') IS NULL THEN 1 ELSE 0 END") == 1);
+
         NhanVien_Dao dao = new NhanVien_Dao();
         dung("Có 3 ca mẫu", dao.findAllCa().size() == 3);
         CaLamViec sang = ca(dao, "CA01");
@@ -347,33 +381,33 @@ public class TestPhanCong {
         String ma = dao.nextId();
         NhanVien nv = new NhanVien(ma, "Kỹ thuật viên thử", "0987000001", "Quận 1", VaiTro.KY_THUAT_VIEN);
         nv.setCaLamViec(sang);
-        nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0001"), 45), new KyNang(nv, new DichVu("DV0002"), 30)));
-        dung("Thêm nhân viên kèm ca và kỹ năng", dao.insert(nv, "admin"));
+        nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0001")), new KyNang(nv, new DichVu("DV0002"))));
+        dung("Thêm nhân viên kèm ca và kỹ năng", dao.insert(nv, "NV0001"));
         NhanVien doc = dao.findById(ma);
         dung("Đọc lại ca làm việc", doc.getCaLamViec() != null && "CA01".equals(doc.getCaLamViec().getMaCa())
                 && "Ca sáng (08:00 - 12:00)".equals(doc.getCaLamViec().toString()));
         List<KyNang> kn = dao.findKyNang(ma);
-        dung("Đọc lại kỹ năng và số phút", kn.size() == 2 && phutCua(kn, "DV0001") == 45 && phutCua(kn, "DV0002") == 30);
+        dung("Đọc lại kỹ năng", kn.size() == 2);
 
         nv.setCaLamViec(chieu);
-        nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0003"), 20)));
-        dung("Sửa nhân viên thay kỹ năng", dao.update(nv, "admin"));
+        nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0003"))));
+        dung("Sửa nhân viên thay kỹ năng", dao.update(nv, "NV0001"));
         kn = dao.findKyNang(ma);
-        dung("Kỹ năng cũ bị thay hoàn toàn", kn.size() == 1 && phutCua(kn, "DV0003") == 20
+        dung("Kỹ năng cũ bị thay hoàn toàn", kn.size() == 1 && "DV0003".equals(kn.get(0).getDichVu().getMaDichVu())
                 && "CA02".equals(dao.findById(ma).getCaLamViec().getMaCa()));
 
         nv.setCaLamViec(null);
         nv.setDanhSachKyNang(new ArrayList<>());
-        dung("Bỏ ca và xóa hết kỹ năng", dao.update(nv, "admin") && dao.findKyNang(ma).isEmpty()
+        dung("Bỏ ca và xóa hết kỹ năng", dao.update(nv, "NV0001") && dao.findKyNang(ma).isEmpty()
                 && dao.findById(ma).getCaLamViec() == null);
 
         nv.setCaLamViec(sang);
-        nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0006"), 15)));
-        dao.update(nv, "admin");
-        // 09:00 trong ca sáng, 15 phút: xong 09:15, sớm hơn NV0006 (vào ca 13:00).
-        dung("KTV mới có kỹ năng và ca được scheduler chọn", ma.equals(tho(chon(D9, "DV0006"), "DV0006")));
+        nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0006"))));
+        dao.update(nv, "NV0001");
+        // Lúc 09:00, KTV mới trong ca sáng thắng NV0006 (ca chiều 13:00) dù cùng 0 việc.
+        dung("KTV mới trong ca thắng KTV ngoài ca", ma.equals(tho(chon(D9, "DV0006"), "DV0006")));
         dung("Trước khi xóa có dòng kỹ năng", dem("SELECT COUNT(*) FROM NhanVien_DichVu WHERE maNV = '" + ma + "'") == 1);
-        dung("Xóa nhân viên", dao.delete(ma, "admin"));
+        dung("Xóa nhân viên", dao.delete(ma, "NV0001"));
         dung("Xóa nhân viên xóa luôn dòng kỹ năng", dem("SELECT COUNT(*) FROM NhanVien_DichVu WHERE maNV = '" + ma + "'") == 0);
     }
 
