@@ -97,7 +97,13 @@ public final class UIComponents {
         private int hang = 0;
 
         public CotDoc() {
-            super(new GridBagLayout());
+            super(new GridBagLayout() {
+                // Cột hẹp hơn mong muốn thì chỉ co chiều ngang; mặc định GridBagLayout ép cả chiều cao về tối thiểu làm bảng sụp.
+                @Override
+                protected GridBagLayoutInfo getLayoutInfo(Container cha, int kieu) {
+                    return super.getLayoutInfo(cha, PREFERREDSIZE);
+                }
+            });
             setOpaque(false);
         }
 
@@ -518,6 +524,22 @@ public final class UIComponents {
                 ((AbstractButton) c).addActionListener(e -> cho.restart());
             }
         }
+    }
+
+    /**
+     * Tiêu chí tải mặc định chỉ áp dụng trước khi tìm: khi ô tìm kiếm chuyển từ rỗng sang có chữ,
+     * chạy boLoc để đưa bộ lọc về "tất cả", nhờ vậy gõ mã hay số điện thoại vẫn tìm được mọi bản ghi.
+     */
+    public static void boLocMacDinhKhiTim(javax.swing.text.JTextComponent oTim, Runnable boLoc) {
+        oTim.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                if (e.getDocument().getLength() == e.getLength()) {
+                    boLoc.run();
+                }
+            }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { }
+        });
     }
 
     /** Ô "Từ ngày" mặc định 30 ngày trước, để danh sách tăng hằng ngày chỉ tải phần gần đây. */

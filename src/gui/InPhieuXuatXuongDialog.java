@@ -56,8 +56,8 @@ public class InPhieuXuatXuongDialog extends JDialog {
     private void dungPhieu(ThongTinPhieu tt) {
         pnlPhieu.setBackground(UIConstants.CARD_BG);
         pnlPhieu.setBorder(new javax.swing.border.CompoundBorder(
-                new LineBorder(UIConstants.BORDER_COLOR, 1), new EmptyBorder(28, 36, 28, 36)));
-        pnlPhieu.setPreferredSize(new Dimension(560, 560));
+                new LineBorder(UIConstants.BORDER_COLOR, 1), new EmptyBorder(20, 36, 20, 36)));
+        pnlPhieu.setPreferredSize(new Dimension(560, 595));
 
         int y = 0;
         y = them(UIComponents.label("AUTORA GARAGE", UIConstants.FONT_PAGE_TITLE.deriveFont(22f), UIConstants.PRIMARY), y, 0, true);
@@ -75,8 +75,8 @@ public class InPhieuXuatXuongDialog extends JDialog {
         y = dong(y, "Trạng thái hóa đơn", tt.trangThaiHoaDon, 8);
         y = dong(y, "Ngày bàn giao", tt.ngayBanGiao, 8);
 
-        JLabel cam = UIComponents.label("<html>Xe đã hoàn tất 100% hạng mục sửa chữa và hóa đơn đã được thanh toán hoặc ghi nhận công nợ hợp lệ. "
-                + "Khách hàng xác nhận đã nhận lại xe.</html>", UIConstants.FONT_BODY.deriveFont(13f), UIConstants.TEXT_MUTED);
+        JLabel cam = UIComponents.label("<html><div style='width:360px; text-align:center'>Xe đã hoàn tất 100% hạng mục sửa chữa và hóa đơn đã được thanh toán hoặc ghi nhận công nợ hợp lệ. "
+                + "Khách hàng xác nhận đã nhận lại xe.</div></html>", UIConstants.FONT_BODY.deriveFont(13f), UIConstants.TEXT_MUTED);
         y = them(cam, y, 20, true);
 
         JPanel chuKy = new JPanel(new GridLayout(1, 2, 24, 0));

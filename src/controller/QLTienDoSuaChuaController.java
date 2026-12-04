@@ -38,7 +38,7 @@ public class QLTienDoSuaChuaController {
     private final PhieuYeuCauXuatKho_Dao yeuCauDao;
 
     private NhanVien kyThuatVienHienTai;
-    private String tabTrangThaiDangChon = "Tất cả";
+    private String tabTrangThaiDangChon = "Chưa xong";
     private List<PhieuTiepNhanVaSuaChua> danhSachPhieu = new ArrayList<>();
     private PhieuTiepNhanVaSuaChua phieuDangChon;
     private boolean daTai;
@@ -58,18 +58,18 @@ public class QLTienDoSuaChuaController {
 
         initKyThuatVien();
         initController();
-        UIComponents.tuTaiLai(() -> loadDanhSachPhieu(null), view.getTxtTimPhieu());
-        UIComponents.tuTaiLai(() -> loadDanhSachPhieu(null), view.getBtnLocTrangThai());
+        UIComponents.boLocMacDinhKhiTim(view.getTxtTimPhieu(), () -> view.getBtnLocTrangThai()[1].doClick());
+        UIComponents.tuTaiLai(this::taiLai, view.getTxtTimPhieu());
+        UIComponents.tuTaiLai(this::taiLai, view.getBtnLocTrangThai());
         loadDanhSachPhieu(null);
     }
 
     private void initKyThuatVien() {
         try {
-            kyThuatVienHienTai = tienDoDao.findDefaultKyThuatVien();
+            kyThuatVienHienTai = new dao.NhanVien_Dao().findById(util.PhienDangNhap.getHienTai().getMaNV());
             if (kyThuatVienHienTai != null) {
                 view.capNhatThongTinKTVHeader(kyThuatVienHienTai.getHoTen());
-                NhanVien dayDu = new dao.NhanVien_Dao().findById(kyThuatVienHienTai.getMaNV());
-                view.setCaLamViec(dayDu == null ? null : dayDu.getCaLamViec());
+                view.setCaLamViec(kyThuatVienHienTai.getCaLamViec());
             }
         } catch (SQLException ex) {
             util.UIComponents.baoLoiCsdl(view, ex);
@@ -165,6 +165,11 @@ public class QLTienDoSuaChuaController {
         }
     }
 
+
+    /** Tải lại và giữ phiếu đang chọn nếu phiếu còn trong danh sách. */
+    public void taiLai() {
+        taiLai(phieuDangChon != null ? phieuDangChon.getMaPhieuTNSC() : null);
+    }
 
     /** Sau khi dữ liệu đổi: chỉ làm mới khi danh sách đã được tải. */
     private void taiLai(String maPhieuCanChon) {
@@ -331,6 +336,11 @@ public class QLTienDoSuaChuaController {
     }
 
     private void xuLyDoiTrangThaiHangMuc(ChiTietSuaChua_DichVu ct) {
+        if (!NghiepVuPhieu.duocDoiHangMuc(ct, PhienDangNhap.maKyThuatVienDeLoc())) {
+            JOptionPane.showMessageDialog(view, "Hạng mục này được giao cho " + ct.getKyThuatVien().getHoTen()
+                    + ". Bạn chỉ cập nhật được hạng mục của mình.", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         try {
             if (tienDoDao.isPhieuDaThanhToan(ct.getPhieu().getMaPhieuTNSC())) {
                 JOptionPane.showMessageDialog(view, "Phiếu sửa chữa này đã thanh toán và bị khóa dữ liệu!",
@@ -371,11 +381,14 @@ public class QLTienDoSuaChuaController {
             tabTrangThaiDangChon = "Tất cả";
             JButton[] pills = view.getBtnLocTrangThai();
             for (int i = 0; i < pills.length; i++) {
-                view.capNhatStyleNutPill(pills[i], i == 0);
+                view.capNhatStyleNutPill(pills[i], i == 1);
             }
+            // Từ khóa cũ có thể làm phiếu cần mở không có trong danh sách.
+            view.getTxtTimPhieu().setText("");
             loadDanhSachPhieu(maPhieuTNSC);
         }
-        if (moYeuCauPhuTung && phieuDangChon != null) {
+        if (moYeuCauPhuTung && phieuDangChon != null
+                && (maPhieuTNSC == null || maPhieuTNSC.equalsIgnoreCase(phieuDangChon.getMaPhieuTNSC()))) {
             moManHinhLapPhieuYeuCau();
         } else {
             view.hienThiManHinh(QLTienDoSuaChua.CARD_TIEN_DO);
@@ -653,13 +666,15 @@ public class QLTienDoSuaChuaController {
             String maPYC = yeuCauDao.nextId();
             view.getTxtMaYeuCau().setText(maPYC);
 
+            // Danh sách phía sau có thể đã tải lại và chọn phiếu khác: lưu đúng phiếu đang hiện trên form.
+            String maPhieu = view.getTxtPhieuSuaChuaYC().getText();
             String maKTV = kyThuatVienHienTai != null ? kyThuatVienHienTai.getMaNV() : util.PhienDangNhap.getHienTai().getMaNV();
             PhieuYeuCauXuatKho phieu = new PhieuYeuCauXuatKho(
                     maPYC,
                     LocalDateTime.now(),
                     null,
                     TrangThaiYeuCauXuat.CHO_XUAT,
-                    new PhieuTiepNhanVaSuaChua(phieuDangChon.getMaPhieuTNSC()),
+                    new PhieuTiepNhanVaSuaChua(maPhieu),
                     new NhanVien(maKTV),
                     null
             );
@@ -670,7 +685,7 @@ public class QLTienDoSuaChuaController {
                     "Thành công", JOptionPane.INFORMATION_MESSAGE);
 
             view.hienThiManHinh(QLTienDoSuaChua.CARD_TIEN_DO);
-            taiLai(phieuDangChon.getMaPhieuTNSC());
+            taiLai(maPhieu);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(view, "Lỗi lưu phiếu yêu cầu phụ tùng: " + ex.getMessage(),
                     "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);

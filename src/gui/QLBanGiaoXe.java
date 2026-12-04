@@ -136,14 +136,18 @@ public class QLBanGiaoXe extends JPanel {
     }
 
     /** Điểm tạo View theo chuẩn nhóm. */
+    private controller.QLBanGiaoXeController controller;
+
     public static JPanel createPanel() {
         QLBanGiaoXe panel = new QLBanGiaoXe();
         panel.anChiTiet();
         panel.anThongBaoThanhCong();
         panel.setCanhBaoDieuKien(null);
-        new controller.QLBanGiaoXeController(panel);
+        panel.controller = new controller.QLBanGiaoXeController(panel);
         return panel;
     }
+
+    public controller.QLBanGiaoXeController getController() { return controller; }
 
     // ==========================================================
     // Dựng giao diện

@@ -284,6 +284,12 @@ public class TestKho {
 
         String h = taoPhieu("Đã hủy");
         kiem("Phiếu đã hủy không đổi được hạng mục", !controller.NghiepVuPhieu.capNhatHangMuc(h, "DV0001", TrangThaiTienDo.HOAN_THANH, NGUOI));
+        ChiTietSuaChua_DichVu cuaNV6 = new ChiTietSuaChua_DichVu();
+        kiem("Hạng mục chưa giao: KTV nào cũng đổi được", controller.NghiepVuPhieu.duocDoiHangMuc(cuaNV6, "NV0005"));
+        cuaNV6.setKyThuatVien(new NhanVien("NV0006"));
+        kiem("KTV không đổi được hạng mục của người khác", !controller.NghiepVuPhieu.duocDoiHangMuc(cuaNV6, "NV0005"));
+        kiem("KTV và chủ cửa hàng đổi được hạng mục", controller.NghiepVuPhieu.duocDoiHangMuc(cuaNV6, "NV0006")
+                && controller.NghiepVuPhieu.duocDoiHangMuc(cuaNV6, ""));
         kiem("Phiếu đã hủy không mở lại được", "Đã hủy".equals(trangThaiPhieu(h)));
     }
 
@@ -544,8 +550,8 @@ public class TestKho {
                 new PhieuTiepNhanVaSuaChua(p), new NhanVien("NV0005"), null);
     }
 
-    private static List<ChiTietYeuCauXuatKho> dong(String m, String sku, int soLuong) {
-        return Arrays.asList(new ChiTietYeuCauXuatKho(new PhieuYeuCauXuatKho(m), new PhuTung(sku), soLuong));
+    private static List<ChiTietYeuCauXuatKho> dong(String m, String sku, int soLuong) throws Exception {
+        return Arrays.asList(new ChiTietYeuCauXuatKho(new PhieuYeuCauXuatKho(m), new dao.PhuTung_Dao().findById(sku), soLuong));
     }
 
     private static int ton(String sku) throws Exception {

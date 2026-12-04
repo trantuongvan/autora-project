@@ -28,6 +28,7 @@ public class QLBanGiaoXeController {
     public QLBanGiaoXeController(QLBanGiaoXe view) {
         this.view = view;
         initController();
+        util.UIComponents.boLocMacDinhKhiTim(view.getTxtTimKiem(), () -> view.getCboLoc().setSelectedItem("Tất cả"));
         util.UIComponents.tuTaiLai(this::load, view.getTxtTimKiem(), view.getCboLoc());
         load();
     }
@@ -47,7 +48,7 @@ public class QLBanGiaoXeController {
         view.getBtnXemPhieu().addActionListener(e -> print());
     }
 
-    private void load() {
+    public void load() {
         daTai = true;
         util.UIComponents.goiYChuaTai(view.getTblDanhSach(), false);
         final int version = ++loadVersion;
@@ -74,7 +75,13 @@ public class QLBanGiaoXeController {
                         view.anChiTiet();
                         selected = null;
                     } else {
-                        view.getTblDanhSach().setRowSelectionInterval(0, 0);
+                        int dong = 0;
+                        for (int i = 0; i < rows.size(); i++) {
+                            if (rows.get(i)[0].equals(selected)) {
+                                dong = i;
+                            }
+                        }
+                        view.getTblDanhSach().setRowSelectionInterval(dong, dong);
                     }
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();

@@ -113,6 +113,7 @@ public class GiaoDienChinhController implements DieuHuongPhieu, DieuHuongHoaDon 
     private TrangChuQuanLy manHinhQuanLy;
     private TrangChuLeTan manHinhLeTan;
     private QLHoaDon manHinhHoaDon;
+    private QLBanGiaoXe manHinhBanGiao;
     private JPanel manHinhChiTietHoaDon;
 
     public GiaoDienChinhController(GiaoDienChinh view) {
@@ -136,7 +137,10 @@ public class GiaoDienChinhController implements DieuHuongPhieu, DieuHuongHoaDon 
             manHinhPhieu = (QLPhieuSuaChua) QLPhieuSuaChua.createPanel(this);
             return manHinhPhieu;
         });
-        nhaMay.put("QL_BAN_GIAO", QLBanGiaoXe::createPanel);
+        nhaMay.put("QL_BAN_GIAO", () -> {
+            manHinhBanGiao = (QLBanGiaoXe) QLBanGiaoXe.createPanel();
+            return manHinhBanGiao;
+        });
         nhaMay.put("QL_NHAN_VIEN", QLNhanVien::createPanel);
         nhaMay.put("QL_KHUYEN_MAI", QLKhuyenMai::createPanel);
         nhaMay.put("QL_NHAT_KY", QLNhatKy::createPanel);
@@ -224,7 +228,7 @@ public class GiaoDienChinhController implements DieuHuongPhieu, DieuHuongHoaDon 
         }
     }
 
-    /** Trang chủ tự làm mới khi quay lại; màn hình danh sách tự tải khi mở và khi đổi bộ lọc. */
+    /** Trang chủ và các danh sách theo bước công việc (màn hình khác làm thay đổi) tự làm mới khi quay lại. */
     private void lamMoiManHinh(String card) {
         switch (card) {
             case "TRANG_CHU_QL":
@@ -242,6 +246,18 @@ public class GiaoDienChinhController implements DieuHuongPhieu, DieuHuongHoaDon 
                 if (TrangChuThuKho.getActiveController() != null) {
                     TrangChuThuKho.getActiveController().loadData();
                 }
+                break;
+            case CARD_PHIEU:
+                manHinhPhieu.getController().taiLai();
+                break;
+            case "QL_TIEN_DO":
+                QLTienDoSuaChua.getActiveController().taiLai();
+                break;
+            case "QL_DUYET_XUAT":
+                QLDuyetXuatKho.getActiveController().taiLai();
+                break;
+            case "QL_BAN_GIAO":
+                manHinhBanGiao.getController().load();
                 break;
             default:
                 break;
@@ -283,7 +299,6 @@ public class GiaoDienChinhController implements DieuHuongPhieu, DieuHuongHoaDon 
     @Override
     public void moDanhSach() {
         moManHinh(CARD_PHIEU);
-        manHinhPhieu.getController().taiLai();
     }
 
     @Override
