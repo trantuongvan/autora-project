@@ -194,9 +194,16 @@ public final class NghiepVuPhieu {
         return "Hóa đơn chưa được thanh toán hoặc ghi nhận công nợ hợp lệ.";
     }
 
-    /** Đổi trạng thái phiếu khi bước chuyển hợp lệ; false khi sai luồng, phiếu đã khóa hoặc đã đổi ở nơi khác. */
+    /**
+     * Đổi trạng thái phiếu khi bước chuyển hợp lệ; false khi sai luồng, phiếu đã khóa hoặc đã đổi ở nơi khác.
+     * Phiếu Chờ phụ tùng còn yêu cầu chờ thủ kho thì báo lỗi: phiếu tự rời Chờ phụ tùng khi thủ kho duyệt hoặc từ chối.
+     */
     public static boolean doiTrangThai(String maPhieu, TrangThaiPhieu cu, TrangThaiPhieu moi, String tenDangNhap)
             throws SQLException {
+        if (cu == TrangThaiPhieu.CHO_PHU_TUNG && new TienDoSuaChua_Dao().coYeuCauPhuTungCho(maPhieu)) {
+            throw new IllegalArgumentException("Phiếu còn yêu cầu phụ tùng chờ thủ kho duyệt. "
+                    + "Phiếu tự chuyển tiếp khi thủ kho duyệt hoặc từ chối yêu cầu.");
+        }
         return coTheChuyenSang(cu, moi) && new PhieuTiepNhanVaSuaChua_Dao().capNhatTrangThai(maPhieu, cu, moi, tenDangNhap);
     }
 

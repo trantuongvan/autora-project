@@ -357,6 +357,15 @@ public class TestNghiepVuTiepNhan {
                 Arrays.asList(new entity.ChiTietYeuCauXuatKho(new entity.PhieuYeuCauXuatKho(maYC),
                         new dao.PhuTung_Dao().findById("SKU_FLT01"), 1)), "ktv01");
         dung("Yêu cầu phụ tùng lúc kiểm tra thì phiếu Chờ phụ tùng", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG);
+        boolean chanTay = false;
+        try {
+            controller.NghiepVuPhieu.doiTrangThai(ma, TrangThaiPhieu.CHO_PHU_TUNG, TrangThaiPhieu.DANG_SUA, "ktv01");
+        } catch (IllegalArgumentException ex) {
+            chanTay = true;
+        }
+        dung("Yêu cầu phụ tùng chưa duyệt thì không tự đổi phiếu sang Đang sửa", chanTay
+                && !dao.capNhatTrangThai(ma, TrangThaiPhieu.CHO_PHU_TUNG, TrangThaiPhieu.DANG_SUA, "ktv01")
+                && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG);
         ycDao.tuChoiYeuCau(maYC, "NV0004", "kho01");
         dung("Xử lý xong phụ tùng khi chưa kiểm tra xong thì phiếu về Chờ kiểm tra",
                 dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA);

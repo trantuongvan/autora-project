@@ -335,7 +335,10 @@ public class PhieuTiepNhanVaSuaChua_Dao {
     public boolean capNhatTrangThai(String ma, TrangThaiPhieu cu, TrangThaiPhieu moi, String tenDangNhap) throws SQLException {
         String sql = "UPDATE p SET trangThai = ? "
                 + "FROM PhieuTiepNhanVaSuaChua p "
-                + "WHERE p.maPhieuTNSC = ? AND p.trangThai = ? AND " + NOT_LOCKED;
+                + "WHERE p.maPhieuTNSC = ? AND p.trangThai = ? AND " + NOT_LOCKED
+                // Yêu cầu phụ tùng còn chờ thì phiếu ở lại Chờ phụ tùng, kể cả khi thủ kho vừa nhận yêu cầu mới.
+                + " AND NOT (p.trangThai = N'Chờ phụ tùng' AND EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
+                + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất'))";
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement statement = connection.prepareStatement(sql)) {

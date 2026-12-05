@@ -379,6 +379,8 @@ public class QLTienDoSuaChuaController {
                         "Cảnh báo", JOptionPane.WARNING_MESSAGE);
             }
             taiLai(ma);
+        } catch (IllegalArgumentException ex) {
+            hienLoiTrangThai(ex.getMessage());
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(view, "Lỗi cập nhật trạng thái: " + ex.getMessage(),
                     "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
