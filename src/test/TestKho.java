@@ -80,6 +80,7 @@ public class TestKho {
         kiemTraDoiTon();
         kiemTraDieuKienBanGiao();
         kiemTraGiaNhapVuotGiaBan();
+        kiemTraTienDoNhieuPhieu();
         System.out.println(soLoi == 0 ? "TAT CA DAT" : "SO LOI: " + soLoi);
         if (soLoi > 0) {
             System.exit(1);
@@ -577,6 +578,37 @@ public class TestKho {
 
     private static int demNhatKy(String ai) throws Exception {
         return so("SELECT COUNT(*) FROM NhatKyHoatDong WHERE tenDangNhap = '" + ai + "'");
+    }
+
+    /** Nhiều phiếu hơn một nhóm mã IN: mỗi phiếu vẫn nhận đúng dòng dịch vụ của nó. Chạy cuối vì thêm nhiều phiếu. */
+    private static void kiemTraTienDoNhieuPhieu() throws Exception {
+        int soPhieu = dao.TienDoSuaChua_Dao.SO_MA_MOI_LAN + 50;
+        thucThi("DECLARE @i INT = 1; WHILE @i <= " + soPhieu + " BEGIN "
+                + "DECLARE @ma VARCHAR(30) = 'PTNHIEU' + RIGHT('0000' + CAST(@i AS VARCHAR(10)), 4); "
+                + "INSERT INTO PhieuTiepNhanVaSuaChua (maPhieuTNSC, bienSo, maKH, maNV_LapPhieu, trangThai, thoiGianTiepNhan) "
+                + "VALUES (@ma, '60A-456.78', 'KH0003', 'NV0002', N'Hoàn thành', DATEADD(DAY, -400, GETDATE())); "
+                + "INSERT INTO ChiTietSuaChua_DichVu (maPhieuTNSC, maDichVu, maNV_KyThuat, trangThaiTienDo, tienCongThucTe) "
+                + "VALUES (@ma, CASE WHEN @i % 2 = 0 THEN 'DV0002' ELSE 'DV0004' END, 'NV0005', N'Hoàn thành', 1); "
+                + "SET @i = @i + 1; END");
+        List<PhieuTiepNhanVaSuaChua> ds = new dao.TienDoSuaChua_Dao().searchPhieuĐượcGiao("", "", "Tất cả");
+        int dung = 0;
+        for (PhieuTiepNhanVaSuaChua p : ds) {
+            if (p.getMaPhieuTNSC().startsWith("PTNHIEU") && p.getDanhSachDichVu().size() == 1) {
+                int i = Integer.parseInt(p.getMaPhieuTNSC().substring(7));
+                String mong = i % 2 == 0 ? "DV0002" : "DV0004";
+                if (mong.equals(p.getDanhSachDichVu().get(0).getDichVu().getMaDichVu())) {
+                    dung++;
+                }
+            }
+        }
+        kiem("Hơn một nhóm mã: mọi phiếu nhận đúng một dòng dịch vụ của nó", dung == soPhieu);
+        PhieuTiepNhanVaSuaChua mau = null;
+        for (PhieuTiepNhanVaSuaChua p : ds) {
+            if ("PTNSC00001".equals(p.getMaPhieuTNSC())) {
+                mau = p;
+            }
+        }
+        kiem("Phiếu mẫu vẫn đủ 3 dòng dịch vụ", mau != null && mau.getDanhSachDichVu().size() == 3);
     }
 
     private static void thucThi(String sql) throws Exception {

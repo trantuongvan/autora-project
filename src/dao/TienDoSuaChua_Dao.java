@@ -70,23 +70,30 @@ public class TienDoSuaChua_Dao {
         return list;
     }
 
-    /** Dịch vụ của mọi phiếu chưa hủy trong một lần đọc, chia theo mã phiếu; chỉ giữ phiếu có trong danh sách. */
+    /** Tối đa số mã phiếu trong một câu IN; SQL Server chỉ nhận 2100 tham số mỗi câu. */
+    public static final int SO_MA_MOI_LAN = 1000;
+
+    /** Dịch vụ của đúng các phiếu trong danh sách, chia theo mã phiếu; đọc theo từng nhóm mã để không quét cả lịch sử. */
     private static java.util.Map<String, List<ChiTietSuaChua_DichVu>> docDichVuPhieuChuaHuy(Connection c,
             java.util.Map<String, PhieuTiepNhanVaSuaChua> theoMa) throws SQLException {
         java.util.Map<String, List<ChiTietSuaChua_DichVu>> ketQua = new java.util.HashMap<>();
-        if (theoMa.isEmpty()) {
-            return ketQua;
-        }
-        String sql = "SELECT c.maPhieuTNSC AS maPhieuDv, " + ChiTietSuaChua_DichVu_Dao.COT_DICH_VU + ChiTietSuaChua_DichVu_Dao.TU_DICH_VU
-                + "JOIN PhieuTiepNhanVaSuaChua p ON p.maPhieuTNSC = c.maPhieuTNSC "
-                + "WHERE p.trangThai <> N'Đã hủy' "
-                + "ORDER BY c.maPhieuTNSC, c.maDichVu";
-        try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                PhieuTiepNhanVaSuaChua phieu = theoMa.get(rs.getString("maPhieuDv"));
-                if (phieu != null) {
-                    ketQua.computeIfAbsent(phieu.getMaPhieuTNSC(), k -> new ArrayList<>())
-                            .add(ChiTietSuaChua_DichVu_Dao.docDichVu(rs, phieu));
+        List<String> ma = new ArrayList<>(theoMa.keySet());
+        for (int tu = 0; tu < ma.size(); tu += SO_MA_MOI_LAN) {
+            List<String> nhom = ma.subList(tu, Math.min(tu + SO_MA_MOI_LAN, ma.size()));
+            String sql = "SELECT c.maPhieuTNSC AS maPhieuDv, " + ChiTietSuaChua_DichVu_Dao.COT_DICH_VU
+                    + ChiTietSuaChua_DichVu_Dao.TU_DICH_VU
+                    + "WHERE c.maPhieuTNSC IN (" + String.join(", ", java.util.Collections.nCopies(nhom.size(), "?")) + ") "
+                    + "ORDER BY c.maPhieuTNSC, c.maDichVu";
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                for (int i = 0; i < nhom.size(); i++) {
+                    ps.setString(i + 1, nhom.get(i));
+                }
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        PhieuTiepNhanVaSuaChua phieu = theoMa.get(rs.getString("maPhieuDv"));
+                        ketQua.computeIfAbsent(phieu.getMaPhieuTNSC(), k -> new ArrayList<>())
+                                .add(ChiTietSuaChua_DichVu_Dao.docDichVu(rs, phieu));
+                    }
                 }
             }
         }
