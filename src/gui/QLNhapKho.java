@@ -34,6 +34,9 @@ public class QLNhapKho extends JPanel {
 
     // LayeredPane phủ Modal Lập phiếu nhập kho ở giữa màn hình
     private final JLayeredPane layeredPane = new JLayeredPane();
+    /** Khung lập phiếu; chiều cao đặt lại theo vùng hiển thị mỗi khi đổi cỡ. */
+    private final UIComponents.RoundedPanel modalLapPhieu =
+            new UIComponents.RoundedPanel(14, UIConstants.CARD_BG, UIConstants.BORDER_COLOR);
     private final JPanel pnlMainBody = new JPanel(new BorderLayout());
     private final JPanel pnlModalOverlay = new JPanel(new GridBagLayout()) {
         @Override
@@ -130,6 +133,8 @@ public class QLNhapKho extends JPanel {
                 int h = layeredPane.getHeight();
                 pnlMainBody.setBounds(0, 0, w, h);
                 pnlModalOverlay.setBounds(0, 0, w, h);
+                // Cao theo vùng đang có, không theo màn hình: cửa sổ nhỏ thì bảng dòng vẫn còn chỗ để hiện.
+                modalLapPhieu.setPreferredSize(new Dimension(800, Math.max(360, Math.min(720, h - 40))));
                 layeredPane.revalidate();
             }
         });
@@ -212,12 +217,9 @@ public class QLNhapKho extends JPanel {
         pnlModalOverlay.setOpaque(false);
         pnlModalOverlay.addMouseListener(new MouseAdapter() {});
 
-        UIComponents.RoundedPanel modal = new UIComponents.RoundedPanel(14, UIConstants.CARD_BG, UIConstants.BORDER_COLOR);
+        UIComponents.RoundedPanel modal = modalLapPhieu;
         modal.setLayout(new BorderLayout(0, 14));
         modal.setBorder(new EmptyBorder(22, 26, 22, 26));
-        // Danh sách cần đủ chỗ để kiểm tra các dòng nhập từ Excel, nhưng không vượt quá màn hình laptop.
-        int caoModal = Math.min(720, Toolkit.getDefaultToolkit().getScreenSize().height - 200);
-        modal.setPreferredSize(new Dimension(800, caoModal));
 
         JPanel pnlModalHead = UIComponents.trong(new BorderLayout());
         pnlModalHead.add(UIComponents.label("Lập phiếu nhập kho", UIConstants.FONT_SECTION_TITLE.deriveFont(Font.BOLD, 20f), UIConstants.TEXT_DARK), BorderLayout.WEST);
@@ -275,7 +277,6 @@ public class QLNhapKho extends JPanel {
         JPanel pnlTableWrap = new JPanel(new BorderLayout());
         pnlTableWrap.setBackground(UIConstants.CARD_BG);
         pnlTableWrap.setBorder(new LineBorder(UIConstants.BORDER_COLOR, 1, true));
-        pnlTableWrap.add(taoHeaderBangChiTietModal(), BorderLayout.NORTH);
 
         pnlDanhSachChiTietModal.setLayout(new BoxLayout(pnlDanhSachChiTietModal, BoxLayout.Y_AXIS));
         pnlDanhSachChiTietModal.setBackground(UIConstants.CARD_BG);
@@ -287,6 +288,8 @@ public class QLNhapKho extends JPanel {
         spChiTiet.setBorder(null);
         spChiTiet.getViewport().setBackground(UIConstants.CARD_BG);
         spChiTiet.getVerticalScrollBar().setUnitIncrement(16);
+        // Tiêu đề nằm trong khung cuộn nên luôn rộng bằng vùng dòng, kể cả khi hiện thanh cuộn.
+        spChiTiet.setColumnHeaderView(taoHeaderBangChiTietModal());
         pnlTableWrap.add(spChiTiet, BorderLayout.CENTER);
 
         pnlModalBody.add(pnlTableWrap, BorderLayout.CENTER);
@@ -321,13 +324,28 @@ public class QLNhapKho extends JPanel {
         ));
         Font f = UIConstants.FONT_FORM_LABEL.deriveFont(12.5f);
         Color c = UIConstants.TEXT_MUTED;
-        header.add(UIComponents.label("Mã SKU", f, c), cotModal(0, 0.16));
-        header.add(UIComponents.label("Tên phụ tùng", f, c), cotModal(1, 0.34));
-        header.add(UIComponents.label("Số lượng nhập", f, c), cotModal(2, 0.14));
-        header.add(UIComponents.label("Đơn giá nhập", f, c), cotModal(3, 0.14));
-        header.add(UIComponents.label("Thành tiền", f, c), cotModal(4, 0.16));
-        header.add(UIComponents.label("Xóa", f, c), cotModal(5, 0.06));
+        header.add(oModal(UIComponents.label("Mã SKU", f, c)), cotModal(0, 0.16));
+        header.add(oModal(UIComponents.label("Tên phụ tùng", f, c)), cotModal(1, 0.34));
+        header.add(oModal(UIComponents.label("Số lượng nhập", f, c)), cotModal(2, 0.14));
+        header.add(oModal(UIComponents.label("Đơn giá nhập", f, c)), cotModal(3, 0.14));
+        header.add(oModal(UIComponents.label("Thành tiền", f, c)), cotModal(4, 0.16));
+        header.add(oModal(UIComponents.label("Xóa", f, c)), cotModal(5, 0.06));
         return header;
+    }
+
+    /**
+     * Ô của bảng chi tiết, ở tiêu đề và từng dòng: bỏ bề rộng theo nội dung để cột chỉ chia theo tỷ lệ của cotModal,
+     * nhờ vậy tiêu đề và mọi dòng thẳng cột với nhau. Gọi sau khi đã đặt kích thước riêng cho ô.
+     */
+    public static <T extends JComponent> T oModal(T o) {
+        if (o instanceof JTextField) {
+            // Ô nhập có số cột thì bỏ qua bề rộng đặt tay và tự tính theo số cột.
+            ((JTextField) o).setColumns(0);
+        }
+        int cao = o.getPreferredSize().height;
+        o.setPreferredSize(new Dimension(0, cao));
+        o.setMinimumSize(new Dimension(0, cao));
+        return o;
     }
 
     public static GridBagConstraints cotModal(int x, double weightx) {

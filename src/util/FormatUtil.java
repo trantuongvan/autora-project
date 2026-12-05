@@ -9,7 +9,9 @@ import java.time.format.DateTimeFormatter;
  */
 public class FormatUtil {
 
-    private static final DecimalFormat CURRENCY_FORMAT = new DecimalFormat("#,###.##");
+    // Luôn viết kiểu Việt (150.000) dù máy đặt định dạng số tiếng Anh, để parseCurrency đọc lại được số đã hiển thị.
+    private static final DecimalFormat CURRENCY_FORMAT = new DecimalFormat("#,###.##",
+            java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("vi-VN")));
     private static final DateTimeFormatter DATETIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 

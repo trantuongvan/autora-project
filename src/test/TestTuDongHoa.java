@@ -28,6 +28,8 @@ public class TestTuDongHoa {
     private static int soLoi;
 
     public static void main(String[] args) throws Exception {
+        // Chạy đầu tiên, trước khi FormatUtil được nạp, để định dạng tiền tạo ra dưới máy đặt số kiểu Anh.
+        kiemTraTienMayDinhDangAnh();
         kiemTraKhuyenMaiTotNhat();
         kiemTraSoLuongNhap();
         kiemTraNhaCungCapGanNhat();
@@ -141,6 +143,20 @@ public class TestTuDongHoa {
         PhieuTiepNhanVaSuaChua doc = dao.findById(p.getMaPhieuTNSC());
         dung("Phiếu không có phụ tùng dự kiến lưu và đọc lại", doc != null && doc.getPhuTungDuKien() != null
                 && doc.getPhuTungDuKien().isEmpty() && "BMW".equals(doc.getXe().getHangXe()));
+    }
+
+    /** Máy đặt định dạng số kiểu Anh (1,000): tiền hiển thị vẫn đọc lại được, như ô đơn giá của phiếu nhập kho. */
+    private static void kiemTraTienMayDinhDangAnh() {
+        java.util.Locale cu = java.util.Locale.getDefault(java.util.Locale.Category.FORMAT);
+        java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, java.util.Locale.US);
+        try {
+            String hien = util.FormatUtil.formatCurrency(150000);
+            dung("Tiền hiển thị kiểu Việt dù máy đặt kiểu Anh: " + hien, "150.000đ".equals(hien));
+            dung("Tiền đã hiển thị đọc lại được", util.FormatUtil.parseCurrency(hien) == 150000);
+            dung("Ô giá nhận dấu phẩy ngăn cách hàng nghìn", controller.QLPhuTungController.docGia("150,000") == 150000);
+        } finally {
+            java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, cu);
+        }
     }
 
     private static void dung(String ten, boolean ketQua) {
