@@ -54,9 +54,10 @@ public class NhanVien_Dao {
         return employees;
     }
 
-    /** Nhân viên theo vị trí để chọn người phụ trách ở các nghiệp vụ khác. */
-    public List<NhanVien> findByViTri(VaiTro viTri) throws SQLException {
-        String sql = SELECT_COLUMNS + FROM + "WHERE n.viTriLamViec = ? ORDER BY n.hoTen";
+    /** Nhân viên giao việc được: đúng vị trí và có tài khoản đang hoạt động cùng vai trò đó. */
+    public List<NhanVien> findDangHoatDong(VaiTro viTri) throws SQLException {
+        String sql = SELECT_COLUMNS + FROM + "WHERE n.viTriLamViec = ? AND t.trangThai = 1 AND t.vaiTro = n.viTriLamViec "
+                + "ORDER BY n.hoTen";
         List<NhanVien> employees = new ArrayList<>();
         try (Connection connection = ConnectDB.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {

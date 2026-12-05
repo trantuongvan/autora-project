@@ -113,7 +113,10 @@ public class ChiTietSuaChua_DichVu_Dao {
             try (PreparedStatement doc = connection.prepareStatement(sqlCu);
                     PreparedStatement ghi = connection.prepareStatement(sql)) {
                 NhatKy_Dao nhatKy = new NhatKy_Dao();
+                // Danh sách trên màn hình có thể cũ: tài khoản bị khóa sau khi mở phiếu vẫn không được giao việc.
+                chanKyThuatVienKhongHoatDong(connection, maNVPhuTrach);
                 for (ChiTietSuaChua_DichVu d : dong) {
+                    chanKyThuatVienKhongHoatDong(connection, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
                     doc.setString(1, maPhieu);
                     doc.setString(2, d.getDichVu().getMaDichVu());
                     double cu;
@@ -146,6 +149,23 @@ public class ChiTietSuaChua_DichVu_Dao {
             } catch (SQLException | RuntimeException ex) {
                 connection.rollback();
                 throw ex;
+            }
+        }
+    }
+
+    /** Ném IllegalArgumentException khi maNV không có tài khoản kỹ thuật viên đang hoạt động; null là chưa giao, cho qua. */
+    private static void chanKyThuatVienKhongHoatDong(Connection connection, String maNV) throws SQLException {
+        if (maNV == null) {
+            return;
+        }
+        String sql = "SELECT 1 FROM TaiKhoan WHERE maNV = ? AND trangThai = 1 AND vaiTro = N'Kỹ thuật viên'";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, maNV);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (!rs.next()) {
+                    throw new IllegalArgumentException("Kỹ thuật viên " + maNV
+                            + " đã bị khóa tài khoản hoặc không còn là kỹ thuật viên. Vui lòng chọn người khác.");
+                }
             }
         }
     }

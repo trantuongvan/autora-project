@@ -117,7 +117,7 @@ public class ChiTietPhieuSuaChuaController {
         }
         view.getCboKtvPhuTrach().addItem(ChiTietPhieuSuaChua.CHO_PHAN_CONG);
         view.getCboThoTrongBang().addItem(ChiTietPhieuSuaChua.CHO_PHAN_CONG);
-        for (NhanVien nv : nhanVienDao.findByViTri(VaiTro.KY_THUAT_VIEN)) {
+        for (NhanVien nv : nhanVienDao.findDangHoatDong(VaiTro.KY_THUAT_VIEN)) {
             view.getCboKtvPhuTrach().addItem(nv);
             view.getCboThoTrongBang().addItem(nv);
         }

@@ -289,12 +289,37 @@ public class TestPhanCong {
             thucThi("UPDATE TaiKhoan SET trangThai = 0 WHERE maNV = 'NV0006'");
             dung("Tài khoản bị khóa không được giao việc", tho(chon(D13, "DV0003"), "DV0003") == null);
             dung("Tài khoản bị khóa không nhận DV0001", "NV0005".equals(tho(chon(D13, "DV0001"), "DV0001")));
+            dung("Danh sách chọn thợ không có tài khoản bị khóa", !coTrongDanhSachTho("NV0006") && coTrongDanhSachTho("NV0005"));
+            loi("Không lưu được thợ bị khóa trên dòng dịch vụ", () -> luuThoChoPhieuMau("NV0006", null));
+            loi("Không lưu được KTV phụ trách bị khóa", () -> luuThoChoPhieuMau("NV0005", "NV0006"));
+            dung("Lưu bị chặn thì dòng dịch vụ giữ thợ cũ",
+                    dem("SELECT COUNT(*) FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = 'PTNSC00002' AND maNV_KyThuat = 'NV0005'") == 1);
             thucThi("UPDATE TaiKhoan SET trangThai = 1, vaiTro = N'Thủ kho' WHERE maNV = 'NV0006'");
+            dung("Danh sách chọn thợ không có người đã đổi sang vai trò khác", !coTrongDanhSachTho("NV0006"));
+            loi("Không lưu được người không còn là kỹ thuật viên", () -> luuThoChoPhieuMau("NV0006", null));
             dung("Tài khoản không còn là kỹ thuật viên không được giao việc", tho(chon(D13, "DV0003"), "DV0003") == null);
         } finally {
             thucThi("UPDATE TaiKhoan SET trangThai = 1, vaiTro = N'Kỹ thuật viên' WHERE maNV = 'NV0006'");
         }
         dung("Mở lại tài khoản thì được giao lại", "NV0006".equals(tho(chon(D13, "DV0003"), "DV0003")));
+        dung("Mở lại tài khoản thì lại có trong danh sách chọn thợ", coTrongDanhSachTho("NV0006"));
+    }
+
+    private static boolean coTrongDanhSachTho(String maNV) throws SQLException {
+        for (NhanVien nv : new NhanVien_Dao().findDangHoatDong(VaiTro.KY_THUAT_VIEN)) {
+            if (maNV.equals(nv.getMaNV())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Lưu phân công phiếu mẫu PTNSC00002 (một dòng DV0004) với thợ và KTV phụ trách cho trước. */
+    private static void luuThoChoPhieuMau(String maTho, String maPhuTrach) throws SQLException {
+        ChiTietSuaChua_DichVu_Dao dao = new ChiTietSuaChua_DichVu_Dao();
+        List<ChiTietSuaChua_DichVu> dong = dao.findByPhieu("PTNSC00002");
+        dong.get(0).setKyThuatVien(new NhanVien(maTho));
+        dao.luuPhanCong("PTNSC00002", dong, maPhuTrach, "", "NV0001");
     }
 
     private static void kiemTraHoaNhau() throws Exception {
