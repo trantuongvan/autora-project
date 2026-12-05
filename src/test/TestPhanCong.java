@@ -59,6 +59,7 @@ public class TestPhanCong {
         kiemTraNhieuDichVu();
         kiemTraKhongAiLamDuoc();
         kiemTraHoaNhau();
+        kiemTraTaiKhoanKhongLamViec();
         kiemTraTaoTiepNhan();
         kiemTraNhanVienDao();
         System.out.println(soLoi == 0 ? "TAT CA DAT" : "SO LOI: " + soLoi);
@@ -282,6 +283,20 @@ public class TestPhanCong {
         thucThi("DELETE FROM DichVu WHERE maDichVu = 'DVT01'");
     }
 
+    private static void kiemTraTaiKhoanKhongLamViec() throws Exception {
+        xoaDuLieuThu();
+        try {
+            thucThi("UPDATE TaiKhoan SET trangThai = 0 WHERE maNV = 'NV0006'");
+            dung("Tài khoản bị khóa không được giao việc", tho(chon(D13, "DV0003"), "DV0003") == null);
+            dung("Tài khoản bị khóa không nhận DV0001", "NV0005".equals(tho(chon(D13, "DV0001"), "DV0001")));
+            thucThi("UPDATE TaiKhoan SET trangThai = 1, vaiTro = N'Thủ kho' WHERE maNV = 'NV0006'");
+            dung("Tài khoản không còn là kỹ thuật viên không được giao việc", tho(chon(D13, "DV0003"), "DV0003") == null);
+        } finally {
+            thucThi("UPDATE TaiKhoan SET trangThai = 1, vaiTro = N'Kỹ thuật viên' WHERE maNV = 'NV0006'");
+        }
+        dung("Mở lại tài khoản thì được giao lại", "NV0006".equals(tho(chon(D13, "DV0003"), "DV0003")));
+    }
+
     private static void kiemTraHoaNhau() throws Exception {
         xoaDuLieuThu();
         thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Hoàn thành' WHERE maPhieuTNSC = 'PTNSC00002'");
@@ -404,6 +419,9 @@ public class TestPhanCong {
         nv.setCaLamViec(sang);
         nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0006"))));
         dao.update(nv, "NV0001");
+        // Chưa có tài khoản thì không đăng nhập được nên chưa được giao việc.
+        dung("KTV mới chưa có tài khoản không được giao", "NV0006".equals(tho(chon(D9, "DV0006"), "DV0006")));
+        new dao.TaiKhoan_Dao().insert(new entity.TaiKhoan(ma, VaiTro.KY_THUAT_VIEN, true, nv), "123456", "NV0001");
         // Lúc 09:00, KTV mới trong ca sáng thắng NV0006 (ca chiều 13:00) dù cùng 0 việc.
         dung("KTV mới trong ca thắng KTV ngoài ca", ma.equals(tho(chon(D9, "DV0006"), "DV0006")));
         dung("Trước khi xóa có dòng kỹ năng", dem("SELECT COUNT(*) FROM NhanVien_DichVu WHERE maNV = '" + ma + "'") == 1);
