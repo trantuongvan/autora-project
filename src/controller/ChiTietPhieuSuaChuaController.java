@@ -290,6 +290,10 @@ public class ChiTietPhieuSuaChuaController {
             view.hienLoi("Chỉ hoàn thành được phiếu khi mọi dịch vụ đã hoàn thành.");
             return;
         }
+        if (NghiepVuPhieu.canKiemTraTruoc(phieu, trangThai)) {
+            view.hienLoi("Hoàn thành dịch vụ \"Kiểm tra tổng quát\" trước khi chuyển phiếu sang Đang sửa.");
+            return;
+        }
         ghi(() -> NghiepVuPhieu.doiTrangThai(maPhieu, hienTai, trangThai, PhienDangNhap.getHienTai().getTenDangNhap()));
     }
 

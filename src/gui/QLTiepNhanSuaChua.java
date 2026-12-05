@@ -181,11 +181,11 @@ public class QLTiepNhanSuaChua extends JPanel {
     private JPanel taoTheYeuCau() {
         lstDichVu.setVisibleRowCount(4);
         lstDichVu.setFont(UIConstants.FONT_BODY);
-        lstDichVu.setToolTipText("Giữ Ctrl để chọn nhiều dịch vụ");
+        lstDichVu.setToolTipText("Giữ Ctrl để chọn nhiều dịch vụ. Để trống: kỹ thuật viên kiểm tra xe rồi thêm hạng mục.");
         JPanel than = than();
         than.add(o("Yêu cầu ban đầu của khách", true, vungChu(txtYeuCau)));
         than.add(Box.createVerticalStrut(12));
-        than.add(o("Hạng mục dịch vụ (giữ Ctrl để chọn nhiều)", true, new JScrollPane(lstDichVu)));
+        than.add(o("Hạng mục dịch vụ (để trống: KTV kiểm tra rồi thêm)", false, new JScrollPane(lstDichVu)));
         than.add(Box.createVerticalStrut(12));
         than.add(o("Phụ tùng dự kiến thay thế", false, txtPhuTungDuKien));
         return the("Yêu cầu & Hạng mục dịch vụ", Loai.CLIPBOARD, than);
