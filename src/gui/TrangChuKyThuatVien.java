@@ -38,7 +38,7 @@ public class TrangChuKyThuatVien extends JPanel {
     private final JLabel lblSoDangSua = new JLabel("00");
     private final JLabel lblSoChoPhuTung = new JLabel("00");
     private final JLabel lblSoHoanThanh = new JLabel("00");
-    private final JLabel lblSubHoanThanh = new JLabel("Tính đến hôm nay");
+    private final JLabel lblSubHoanThanh = new JLabel("Tổng phiếu đã sửa xong");
 
     private final UIComponents.IconField fTimKiem = new UIComponents.IconField(
             "Tìm mã phiếu, biển số hoặc hạng mục dịch vụ",
@@ -107,7 +107,7 @@ public class TrangChuKyThuatVien extends JPanel {
                 Color.decode("#2185D5"), UIComponents.Loai.WRENCH));
         pnlCards.add(taoTheKPI("Chờ phụ tùng", lblSoChoPhuTung, new JLabel("Chờ Thủ kho xuất kho"),
                 Color.decode("#E69916"), UIComponents.Loai.KEY));
-        pnlCards.add(taoTheKPI("Hoàn thành hôm nay", lblSoHoanThanh, lblSubHoanThanh,
+        pnlCards.add(taoTheKPI("Đã hoàn thành", lblSoHoanThanh, lblSubHoanThanh,
                 Color.decode("#1CA449"), UIComponents.Loai.CHECK));
         root.them(pnlCards, 20);
 

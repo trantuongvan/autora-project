@@ -137,7 +137,7 @@ public class TrangChuKyThuatVienController {
             view.getLblSoHoanThanh().setText(String.format("%02d", hoanThanh));
 
             String gioHienTai = LocalTime.now().format(TIME_FMT);
-            view.getLblSubHoanThanh().setText("Tính đến " + gioHienTai + " hôm nay");
+            view.getLblSubHoanThanh().setText("Tổng phiếu đã sửa xong");
             view.getLblCapNhatLuc().setText("Cập nhật lúc " + gioHienTai);
 
             locBangTheoTuKhoa();
