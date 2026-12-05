@@ -75,7 +75,10 @@ public class QLTiepNhanSuaChuaController {
         try {
             DefaultListModel<DichVu> model = (DefaultListModel<DichVu>) view.getLstDichVu().getModel();
             for (DichVu dv : dichVuDao.findAll()) {
-                model.addElement(dv);
+                // Kiểm tra tổng quát chỉ tự thêm khi để trống, chọn kèm dịch vụ khác sẽ giữ phiếu ở Chờ kiểm tra.
+                if (!DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dv.getMaDichVu())) {
+                    model.addElement(dv);
+                }
             }
         } catch (SQLException ex) {
             hienLoiDuLieu("Không thể tải danh mục dịch vụ.", ex);

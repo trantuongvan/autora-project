@@ -350,6 +350,27 @@ public class TestNghiepVuTiepNhan {
         dung("Giờ dự kiến không sớm hơn trước", duKienMoi != null && !duKienMoi.isBefore(duKienCu));
         dung("Thêm hạng mục có nhật ký", tonTaiNhatKy("Thêm hạng mục sau kiểm tra", ma, null, "DV0002", "ktv01"));
 
+        dao.PhieuYeuCauXuatKho_Dao ycDao = new dao.PhieuYeuCauXuatKho_Dao();
+        String maYC = ycDao.nextId();
+        ycDao.insertWithDetails(new entity.PhieuYeuCauXuatKho(maYC, LocalDateTime.now(), null, TrangThaiYeuCauXuat.CHO_XUAT,
+                new PhieuTiepNhanVaSuaChua(ma), new NhanVien(tho), null),
+                Arrays.asList(new entity.ChiTietYeuCauXuatKho(new entity.PhieuYeuCauXuatKho(maYC),
+                        new dao.PhuTung_Dao().findById("SKU_FLT01"), 1)), "ktv01");
+        dung("Yêu cầu phụ tùng lúc kiểm tra thì phiếu Chờ phụ tùng", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG);
+        ycDao.tuChoiYeuCau(maYC, "NV0004", "kho01");
+        dung("Xử lý xong phụ tùng khi chưa kiểm tra xong thì phiếu về Chờ kiểm tra",
+                dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA);
+        String maYC2 = ycDao.nextId();
+        List<entity.ChiTietYeuCauXuatKho> dongYC2 = Arrays.asList(new entity.ChiTietYeuCauXuatKho(
+                new entity.PhieuYeuCauXuatKho(maYC2), new dao.PhuTung_Dao().findById("SKU_FLT01"), 1));
+        ycDao.insertWithDetails(new entity.PhieuYeuCauXuatKho(maYC2, LocalDateTime.now(), null, TrangThaiYeuCauXuat.CHO_XUAT,
+                new PhieuTiepNhanVaSuaChua(ma), new NhanVien(tho), null), dongYC2, "ktv01");
+        dung("Yêu cầu phụ tùng lần hai lúc kiểm tra thì phiếu Chờ phụ tùng",
+                dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG);
+        dung("Duyệt xuất được phụ tùng lúc đang kiểm tra", ycDao.duyetXuatKho(maYC2, ma, "NV0004", dongYC2, "kho01"));
+        dung("Duyệt xuất phụ tùng khi chưa kiểm tra xong thì phiếu về Chờ kiểm tra",
+                dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA);
+
         controller.NghiepVuPhieu.capNhatHangMuc(ma, DichVu.MA_KIEM_TRA_TONG_QUAT, TrangThaiTienDo.DANG_SUA, "ktv01");
         dung("Đang kiểm tra thì phiếu vẫn Chờ kiểm tra", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA);
         controller.NghiepVuPhieu.capNhatHangMuc(ma, DichVu.MA_KIEM_TRA_TONG_QUAT, TrangThaiTienDo.HOAN_THANH, "ktv01");

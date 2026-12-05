@@ -13,8 +13,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PhieuYeuCauXuatKho_Dao {
-    /** Hết yêu cầu đang chờ thì phiếu trở lại "Đang sửa". Tham số là mã yêu cầu vừa được duyệt hoặc từ chối. */
-    private static final String TRA_PHIEU_VE_DANG_SUA = "UPDATE p SET trangThai = N'Đang sửa' "
+    /** Hết yêu cầu đang chờ thì phiếu trở lại "Đang sửa", hoặc "Chờ kiểm tra" nếu dòng kiểm tra tổng quát chưa xong.
+     *  Tham số là mã yêu cầu vừa được duyệt hoặc từ chối. */
+    private static final String TRA_PHIEU_VE_DANG_SUA = "UPDATE p SET trangThai = CASE WHEN EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu d "
+            + "WHERE d.maPhieuTNSC = p.maPhieuTNSC AND d.maDichVu = '" + entity.DichVu.MA_KIEM_TRA_TONG_QUAT + "' "
+            + "AND d.trangThaiTienDo <> N'Hoàn thành') THEN N'Chờ kiểm tra' ELSE N'Đang sửa' END "
             + "FROM PhieuTiepNhanVaSuaChua p WHERE p.trangThai = N'Chờ phụ tùng' "
             + "AND p.maPhieuTNSC = (SELECT maPhieuTNSC FROM PhieuYeuCauXuatKho WHERE maPhieuYC = ?) "
             + "AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "

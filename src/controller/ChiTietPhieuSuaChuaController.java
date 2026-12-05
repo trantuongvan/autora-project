@@ -113,7 +113,9 @@ public class ChiTietPhieuSuaChuaController {
             return;
         }
         for (DichVu dv : dichVuDao.findAll()) {
-            view.getCboDichVu().addItem(dv);
+            if (!DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dv.getMaDichVu())) {
+                view.getCboDichVu().addItem(dv);
+            }
         }
         view.getCboKtvPhuTrach().addItem(ChiTietPhieuSuaChua.CHO_PHAN_CONG);
         view.getCboThoTrongBang().addItem(ChiTietPhieuSuaChua.CHO_PHAN_CONG);
