@@ -613,7 +613,7 @@ AUTORA/
 ## 7. CÁC ĐIỂM GIAO THOA DỮ LIỆU GIỮA CÁC THÀNH VIÊN
 
 1. **Tiếp nhận xe (Việt Anh):** Tra cứu theo biển số hoặc SĐT. Nếu khách hoặc xe chưa có, `PhieuTiepNhanVaSuaChua_Dao.taoTiepNhan()` tạo mới khách, xe, phiếu và dòng dịch vụ trong cùng một transaction (nhóm đã thống nhất).
-2. **Chỉ định thợ (Việt Anh):** Gọi `NhanVien_Dao.findByViTri("Kỹ thuật viên")` (Tuấn Vũ) để đổ danh sách thợ vào ComboBox.
+2. **Chỉ định thợ (Việt Anh):** Gọi `NhanVien_Dao.findDangHoatDong(VaiTro.KY_THUAT_VIEN)` để lấy danh sách thợ có thể giao việc. Màn hình chi tiết hiển thị cả người đã được giao trước khi khóa tài khoản.
 3. **Lập hóa đơn (Tường Vân):** Gọi `PhieuTiepNhanVaSuaChua_Dao` (Việt Anh) để lấy tiền công và `ChiTietSuaChua_PhuTung_Dao` (Thái Vy) để lấy tiền phụ tùng xuất dùng.
 4. **Bàn giao xe (Tuấn Vũ):** Kiểm tra trạng thái phiếu sửa chữa đạt `"Hoàn thành"` (Việt Anh) và hóa đơn đạt `"Đã thanh toán"` (Tường Vân) mới kích hoạt nút Bàn giao xe và In phiếu xuất xưởng.
 

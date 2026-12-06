@@ -18,6 +18,11 @@ import java.util.List;
 /** Truy vấn nhân viên và tài khoản liên kết theo schema AUTORA. */
 public class NhanVien_Dao {
 
+    /** Điều kiện ghi một phân công mới (bí danh moi); luôn cho phép bỏ phân công. */
+    static final String KTV_MOI_HOP_LE = "moi.maNV IS NULL OR EXISTS (SELECT 1 FROM TaiKhoan t "
+            + "JOIN NhanVien n ON n.maNV = t.maNV WHERE t.maNV = moi.maNV AND t.trangThai = 1 "
+            + "AND t.vaiTro = N'Kỹ thuật viên' AND n.viTriLamViec = t.vaiTro)";
+
     private static final String SELECT_COLUMNS =
             "SELECT n.maNV, n.hoTen, n.soDienThoai, n.diaChi, n.viTriLamViec, t.tenDangNhap, "
             + "ca.maCa, ca.tenCa, ca.gioBatDau, ca.gioKetThuc ";

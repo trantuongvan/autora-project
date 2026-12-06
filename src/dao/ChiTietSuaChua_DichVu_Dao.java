@@ -101,22 +101,21 @@ public class ChiTietSuaChua_DichVu_Dao {
 
     /**
      * Lưu thợ, tiền công từng dòng và KTV phụ trách trong một transaction; tiền công đổi thì ghi nhật ký (NFR-04).
-     * Trả về false và không lưu gì khi phiếu đã khóa hoặc dòng không còn tồn tại.
+     * Trả về false khi phiếu đã khóa, dòng không còn tồn tại hoặc tài khoản thợ mới chọn không hợp lệ.
      */
     public boolean luuPhanCong(String maPhieu, List<ChiTietSuaChua_DichVu> dong, String maNVPhuTrach,
             String ghiChuKyThuat, String tenDangNhap) throws SQLException {
         String sqlCu = "SELECT tienCongThucTe FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = ? AND maDichVu = ?";
-        String sql = "UPDATE c SET maNV_KyThuat = ?, tienCongThucTe = ? FROM ChiTietSuaChua_DichVu c "
-                + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? AND " + NOT_LOCKED;
+        String sql = "UPDATE c SET maNV_KyThuat = moi.maNV, tienCongThucTe = ? FROM ChiTietSuaChua_DichVu c "
+                + "CROSS JOIN (VALUES (?)) moi(maNV) "
+                + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? AND " + NOT_LOCKED
+                + " AND (c.maNV_KyThuat = moi.maNV OR " + NhanVien_Dao.KTV_MOI_HOP_LE + ")";
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement doc = connection.prepareStatement(sqlCu);
                     PreparedStatement ghi = connection.prepareStatement(sql)) {
                 NhatKy_Dao nhatKy = new NhatKy_Dao();
-                // Danh sách trên màn hình có thể cũ: tài khoản bị khóa sau khi mở phiếu vẫn không được giao việc.
-                chanKyThuatVienKhongHoatDong(connection, maNVPhuTrach);
                 for (ChiTietSuaChua_DichVu d : dong) {
-                    chanKyThuatVienKhongHoatDong(connection, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
                     doc.setString(1, maPhieu);
                     doc.setString(2, d.getDichVu().getMaDichVu());
                     double cu;
@@ -127,8 +126,8 @@ public class ChiTietSuaChua_DichVu_Dao {
                         }
                         cu = rs.getDouble(1);
                     }
-                    ghi.setString(1, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
-                    ghi.setDouble(2, d.getTienCongThucTe());
+                    ghi.setDouble(1, d.getTienCongThucTe());
+                    ghi.setString(2, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
                     ghi.setString(3, maPhieu);
                     ghi.setString(4, d.getDichVu().getMaDichVu());
                     if (ghi.executeUpdate() != 1) {
@@ -149,23 +148,6 @@ public class ChiTietSuaChua_DichVu_Dao {
             } catch (SQLException | RuntimeException ex) {
                 connection.rollback();
                 throw ex;
-            }
-        }
-    }
-
-    /** Ném IllegalArgumentException khi maNV không có tài khoản kỹ thuật viên đang hoạt động; null là chưa giao, cho qua. */
-    private static void chanKyThuatVienKhongHoatDong(Connection connection, String maNV) throws SQLException {
-        if (maNV == null) {
-            return;
-        }
-        String sql = "SELECT 1 FROM TaiKhoan WHERE maNV = ? AND trangThai = 1 AND vaiTro = N'Kỹ thuật viên'";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, maNV);
-            try (ResultSet rs = statement.executeQuery()) {
-                if (!rs.next()) {
-                    throw new IllegalArgumentException("Kỹ thuật viên " + maNV
-                            + " đã bị khóa tài khoản hoặc không còn là kỹ thuật viên. Vui lòng chọn người khác.");
-                }
             }
         }
     }
