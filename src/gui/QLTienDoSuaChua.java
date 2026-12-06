@@ -67,7 +67,7 @@ public class QLTienDoSuaChua extends JPanel {
     private final JLabel lblValYeuCau = giaTriThongTin("---");
 
     private final DefaultTableModel modelHangMuc = UIComponents.modelKhongSua(
-            "Hạng mục", "Tiến độ", "Trạng thái"
+            "Hạng mục", "Kỹ thuật viên", "Tiến độ", "Trạng thái"
     );
     private final JTable tblHangMuc = new JTable(modelHangMuc);
     private JScrollPane spHangMuc;
@@ -93,6 +93,7 @@ public class QLTienDoSuaChua extends JPanel {
     private final JButton btnThemHangMuc = UIComponents.nutPhu("+ Thêm hạng mục sửa");
     private final JButton btnKiemTra = UIComponents.nutChinh("Bắt đầu kiểm tra", UIConstants.PRIMARY);
     private final JPanel pnlKiemTra = UIComponents.trong(new BorderLayout(8, 10));
+    private final JLabel lblNguoiKiemTra = UIComponents.label("", UIConstants.FONT_FORM_LABEL, UIConstants.TEXT_DARK);
     private final JLabel lblHuongDanKiemTra = new JLabel();
     private final UIComponents.Badge badgeKiemTra = new UIComponents.Badge("Chờ kiểm tra", UIConstants.STATUS_DANGER);
     private final JLabel lblTieuDeTrangThaiPhieu = UIComponents.label("Cập nhật trạng thái phiếu",
@@ -369,7 +370,10 @@ public class QLTienDoSuaChua extends JPanel {
         pnlKiemTra.setBorder(BorderFactory.createCompoundBorder(new LineBorder(UIConstants.BORDER_COLOR, 1, true),
                 new EmptyBorder(12, 14, 12, 14)));
         pnlKiemTra.add(dauKiemTra, BorderLayout.NORTH);
-        pnlKiemTra.add(lblHuongDanKiemTra, BorderLayout.CENTER);
+        JPanel thongTinKiemTra = UIComponents.trong(new BorderLayout(0, 5));
+        thongTinKiemTra.add(lblNguoiKiemTra, BorderLayout.NORTH);
+        thongTinKiemTra.add(lblHuongDanKiemTra, BorderLayout.CENTER);
+        pnlKiemTra.add(thongTinKiemTra, BorderLayout.CENTER);
         pnlKiemTra.add(thaoTacKiemTra, BorderLayout.SOUTH);
         pnlKiemTra.setVisible(false);
         pnlChiTiet.them(pnlKiemTra, 16);
@@ -593,9 +597,9 @@ public class QLTienDoSuaChua extends JPanel {
     private void cauhinhBangHangMuc() {
         UIComponents.styleTable(tblHangMuc);
         tblHangMuc.setRowHeight(46);
-        UIComponents.datDoRong(tblHangMuc, 260, 120, 140);
+        UIComponents.datDoRong(tblHangMuc, 255, 175, 90, 115);
 
-        tblHangMuc.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+        tblHangMuc.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
             private String trangThai = "Chờ sửa";
 
             @Override
@@ -632,7 +636,7 @@ public class QLTienDoSuaChua extends JPanel {
             }
         });
 
-        tblHangMuc.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
+        tblHangMuc.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
                     boolean focused, int row, int column) {
@@ -922,9 +926,10 @@ public class QLTienDoSuaChua extends JPanel {
     public JLabel getLblThongBaoLoiTrangThai() { return lblThongBaoLoiTrangThai; }
     public JButton getBtnMoYeuCauPhuTung() { return btnMoYeuCauPhuTung; }
     public JButton getBtnCapNhatTrangThai() { return btnCapNhatTrangThai; }
-    public void hienBuocKiemTra(String nhan, String huongDan, boolean coTheCapNhat, boolean dangKiemTra) {
+    public void hienBuocKiemTra(String nhan, String nguoiKiemTra, String huongDan, boolean coTheCapNhat, boolean dangKiemTra) {
         pnlKiemTra.setVisible(nhan != null);
         badgeKiemTra.set(nhan == null ? "" : nhan, "Kiểm tra xong".equals(nhan) ? UIConstants.STATUS_SUCCESS : mauTrangThai(nhan));
+        lblNguoiKiemTra.setText("Kỹ thuật viên kiểm tra: " + nguoiKiemTra);
         lblHuongDanKiemTra.setText("<html>" + huongDan + "</html>");
         btnKiemTra.setText(dangKiemTra ? "Kết thúc kiểm tra" : "Bắt đầu kiểm tra");
         btnKiemTra.setVisible(coTheCapNhat);

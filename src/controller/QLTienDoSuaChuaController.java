@@ -259,7 +259,7 @@ public class QLTienDoSuaChuaController {
             view.getLblValYeuCau().setText("---");
             view.getBtnCapNhatTrangThai().setEnabled(false);
             view.getBtnMoYeuCauPhuTung().setEnabled(false);
-            view.hienBuocKiemTra(null, "", false, false);
+            view.hienBuocKiemTra(null, "", "", false, false);
             view.hienHangMucSua(false);
             view.hienCapNhatTrangThaiPhieu(false);
             return;
@@ -283,6 +283,7 @@ public class QLTienDoSuaChuaController {
         view.getLblValYeuCau().setText(p.getYeuCauBanDau().isEmpty() ? "Kiểm tra tổng quát" : p.getYeuCauBanDau());
 
         ChiTietSuaChua_DichVu kiemTra = NghiepVuPhieu.dongKiemTra(p);
+        String maKtv = PhienDangNhap.maKyThuatVienDeLoc();
         for (ChiTietSuaChua_DichVu ct : p.getDanhSachDichVu()) {
             if (ct == kiemTra) {
                 continue;
@@ -290,6 +291,7 @@ public class QLTienDoSuaChuaController {
             hangMucSuaHienThi.add(ct);
             view.getModelHangMuc().addRow(new Object[]{
                     ct.getDichVu().getTenDichVu(),
+                    tenKtvDuocGiao(ct.getKyThuatVien(), maKtv),
                     ct.getTrangThaiTienDo(),
                     ct.getTrangThaiTienDo()
             });
@@ -317,7 +319,7 @@ public class QLTienDoSuaChuaController {
 
     private void hienBuocKiemTra(PhieuTiepNhanVaSuaChua p, ChiTietSuaChua_DichVu kiemTra, boolean khoa) {
         if (kiemTra == null) {
-            view.hienBuocKiemTra(null, "", false, false);
+            view.hienBuocKiemTra(null, "", "", false, false);
             return;
         }
         TrangThaiTienDo tienDo = kiemTra.getTrangThaiTienDo();
@@ -335,7 +337,8 @@ public class QLTienDoSuaChuaController {
         } else {
             huongDan = "Bấm Bắt đầu kiểm tra để ghi nhận các hạng mục cần sửa.";
         }
-        view.hienBuocKiemTra(NghiepVuPhieu.nhanKiemTra(tienDo), huongDan,
+        String nguoiKiemTra = tenKtvDuocGiao(kiemTra.getKyThuatVien(), PhienDangNhap.maKyThuatVienDeLoc());
+        view.hienBuocKiemTra(NghiepVuPhieu.nhanKiemTra(tienDo), nguoiKiemTra, huongDan,
                 !khoa && duocSua && NghiepVuPhieu.dangChoKiemTra(p), dangKiemTra);
     }
 
@@ -365,6 +368,13 @@ public class QLTienDoSuaChuaController {
         } catch (SQLException ex) {
             util.UIComponents.baoLoiCsdl(view, ex);
         }
+    }
+
+    private String tenKtvDuocGiao(NhanVien kyThuatVien, String maKtvHienTai) {
+        if (kyThuatVien == null) {
+            return "Chưa phân công";
+        }
+        return kyThuatVien.getHoTen() + (kyThuatVien.getMaNV().equals(maKtvHienTai) ? " (Bạn)" : "");
     }
 
     /** Chọn các dịch vụ cần sửa tìm thấy khi kiểm tra xe; hệ thống tự giao thợ như lúc tiếp nhận. */
