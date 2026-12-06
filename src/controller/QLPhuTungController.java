@@ -46,6 +46,10 @@ public class QLPhuTungController {
         initController();
         if (chiXem) {
             view.getBtnMoThemPhuTung().setVisible(false);
+            // Bỏ cột Sửa/Xóa và con trỏ bàn tay: người chỉ xem bấm vào không làm gì cả.
+            JTable bang = view.getTblPhuTung();
+            bang.removeColumn(bang.getColumnModel().getColumn(8));
+            bang.setCursor(Cursor.getDefaultCursor());
         }
         view.getCboTinhTrangTon().setSelectedIndex(1);
         UIComponents.boLocMacDinhKhiTim(view.getTxtTimKiem(), () -> view.getCboTinhTrangTon().setSelectedIndex(0));
@@ -276,7 +280,7 @@ public class QLPhuTungController {
         if (!PhuTung.dungDinhDangSKU(ma)) {
             UIComponents.setError(view.getTxtMaSKU(), true);
             QLPhuTung.showWrappedError(view.getLblLoiMaSKU(),
-                    "Mã SKU phải bắt đầu bằng SKU- và có tối đa 26 ký tự phía sau (chữ không dấu, số, - hoặc _)", 360);
+                    "Mã SKU phải bắt đầu bằng SKU_ và có tối đa 26 ký tự phía sau (chữ không dấu, số, - hoặc _)", 360);
             return false;
         }
         try {

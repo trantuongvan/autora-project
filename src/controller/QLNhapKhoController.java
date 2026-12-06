@@ -289,26 +289,26 @@ public class QLNhapKhoController {
         ));
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
 
-        row.add(QLNhapKho.oModal(UIComponents.label(ct.getPhuTung().getMaSKU(), UIConstants.FONT_FORM_LABEL.deriveFont(13f), UIConstants.TEXT_DARK)),
-                QLNhapKho.cotModal(0, 0.16));
-        row.add(QLNhapKho.oModal(UIComponents.label(ct.getPhuTung().getTenPhuTung(), UIConstants.FONT_BODY.deriveFont(13f), UIConstants.TEXT_DARK)),
-                QLNhapKho.cotModal(1, 0.34));
+        row.add(UIComponents.oBangTuDung(UIComponents.label(ct.getPhuTung().getMaSKU(), UIConstants.FONT_FORM_LABEL.deriveFont(13f), UIConstants.TEXT_DARK)),
+                UIComponents.cotBangTuDung(0, 0.16));
+        row.add(UIComponents.oBangTuDung(UIComponents.label(ct.getPhuTung().getTenPhuTung(), UIConstants.FONT_BODY.deriveFont(13f), UIConstants.TEXT_DARK)),
+                UIComponents.cotBangTuDung(1, 0.34));
 
         JTextField txtSL = new JTextField(String.valueOf(ct.getSoLuongNhap()), 4);
         UIComponents.styleInput(txtSL);
         txtSL.setPreferredSize(new Dimension(64, 32));
         dsInputSoLuong.add(txtSL);
-        row.add(QLNhapKho.oModal(txtSL), QLNhapKho.cotModal(2, 0.14));
+        row.add(UIComponents.oBangTuDung(txtSL), UIComponents.cotBangTuDung(2, 0.14));
 
         JTextField txtGia = new JTextField(FormatUtil.formatCurrency(ct.getGiaNhapThucTe()), 7);
         UIComponents.styleInput(txtGia);
         txtGia.setPreferredSize(new Dimension(88, 32));
         dsInputDonGia.add(txtGia);
-        row.add(QLNhapKho.oModal(txtGia), QLNhapKho.cotModal(3, 0.14));
+        row.add(UIComponents.oBangTuDung(txtGia), UIComponents.cotBangTuDung(3, 0.14));
 
         JLabel lblThanhTien = UIComponents.label(FormatUtil.formatCurrency(NghiepVuKho.thanhTien(ct)), UIConstants.FONT_FORM_LABEL.deriveFont(13f), UIConstants.TEXT_DARK);
         dsLabelThanhTien.add(lblThanhTien);
-        row.add(QLNhapKho.oModal(lblThanhTien), QLNhapKho.cotModal(4, 0.16));
+        row.add(UIComponents.oBangTuDung(lblThanhTien), UIComponents.cotBangTuDung(4, 0.16));
 
         DocumentListener dl = new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) {
@@ -330,7 +330,7 @@ public class QLNhapKhoController {
             veBangChiTietModal();
             tinhVaKiemTraChiTietModal();
         });
-        row.add(QLNhapKho.oModal(btnXoa), QLNhapKho.cotModal(5, 0.06));
+        row.add(UIComponents.oBangTuDung(btnXoa), UIComponents.cotBangTuDung(5, 0.06));
         return row;
     }
 

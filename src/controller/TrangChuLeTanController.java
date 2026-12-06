@@ -151,16 +151,21 @@ public class TrangChuLeTanController {
                 status = "Đang sửa • " + progress + "%";
             }
 
+            // Thao tác đi theo bước tiếp theo của phiếu; cột cuối là mã cần mở (phiếu hoặc hóa đơn).
             String action;
+            String maMo = p.getMaPhieuTNSC();
             if (ready) {
-                action = "Bàn giao →";
-            } else if (progress == 0) {
-                action = "Hồ sơ xe";
+                action = TrangChuLeTan.BAN_GIAO;
+            } else if (progress == 100 && p.getHoaDon() == null) {
+                action = TrangChuLeTan.LAP_HOA_DON;
+            } else if (progress == 100) {
+                action = TrangChuLeTan.THU_TIEN;
+                maMo = p.getHoaDon().getMaHD();
             } else {
-                action = "Xem phiếu";
+                action = TrangChuLeTan.XEM_PHIEU;
             }
             rows.add(new Object[]{p.getMaPhieuTNSC(), p.getXe().getBienSo(),
-                p.getXe().getKhachHang().getHoTen(), p.getTenXe(), status, action});
+                p.getXe().getKhachHang().getHoTen(), p.getTenXe(), status, action, maMo});
         }
         return rows;
     }

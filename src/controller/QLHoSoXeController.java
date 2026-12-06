@@ -166,17 +166,30 @@ public class QLHoSoXeController {
 
     private void save() {
         String plate = view.getTxtBienSo().getText().trim();
-        try {
-            if (!Xe.bienSoHopLe(plate)) {
-                view.hienLoiBienSo("Biển số xe không đúng định dạng.");
+        String selected = String.valueOf(view.getCboChuSoHuu().getSelectedItem());
+        String hang = java.util.Objects.toString(view.getCboHang().getSelectedItem(), "");
+        String dong = java.util.Objects.toString(view.getCboDong().getSelectedItem(), "");
+        String vin = view.getTxtVIN().getText();
+        String nam = view.getTxtNam().getText().trim();
+        // Cùng quy tắc với màn Tiếp nhận xe (entity.Xe); mọi ô sai báo cùng lúc, ngay dưới ô.
+        String[] loi = {
+            Xe.bienSoHopLe(plate) ? null : "Biển số xe không đúng định dạng.",
+            Xe.loiVin(vin), Xe.loiHang(hang), Xe.loiDong(dong), Xe.loiNam(nam),
+            selected.startsWith("Chọn") ? "Xe phải có chủ sở hữu. Vui lòng chọn trước khi lưu." : null};
+        view.hienLoiBienSo(loi[0]);
+        view.hienLoiVIN(loi[1]);
+        view.hienLoiHang(loi[2]);
+        view.hienLoiDong(loi[3]);
+        view.hienLoiNam(loi[4]);
+        view.hienLoiChuSoHuu(loi[5]);
+        for (String l : loi) {
+            if (l != null) {
                 return;
             }
-            String selected = String.valueOf(view.getCboChuSoHuu().getSelectedItem());
-            if (selected.startsWith("Chọn")) throw new IllegalArgumentException("Xe phải có chủ sở hữu. Vui lòng chọn trước khi lưu.");
-            String year = view.getTxtNam().getText().trim();
-            Integer y = year.isEmpty() ? null : Integer.valueOf(year);
-            Xe xe = new Xe(plate, view.getTxtVIN().getText(), String.valueOf(view.getCboHang().getSelectedItem()),
-                    String.valueOf(view.getCboDong().getSelectedItem()), y, view.getTxtMauSon().getText(), new KhachHang(selected.split(" - ", 2)[0]));
+        }
+        try {
+            Xe xe = new Xe(plate, Xe.chuanVin(vin), hang, dong, Xe.docNam(nam), view.getTxtMauSon().getText(),
+                    new KhachHang(selected.split(" - ", 2)[0]));
             boolean update = selectedPlate != null && plate.equalsIgnoreCase(selectedPlate);
             if (!update && dao.findById(xe.getBienSo()) != null) {
                 view.hienLoiBienSo("Biển số đã tồn tại trong hồ sơ.");
@@ -188,12 +201,8 @@ public class QLHoSoXeController {
             view.setCheDoSua(false);
             view.anLichSu();
             if (daTai) load();
-        } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(view, "Năm sản xuất phải là số nguyên.", "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
         } catch (IllegalArgumentException ex) {
-            if (!Xe.bienSoHopLe(plate)) view.hienLoiBienSo(ex.getMessage());
-            else if (String.valueOf(view.getCboChuSoHuu().getSelectedItem()).startsWith("Chọn")) view.hienLoiChuSoHuu(ex.getMessage());
-            else JOptionPane.showMessageDialog(view, ex.getMessage(), "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(view, ex.getMessage(), "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(view,
                     "Không thể lưu hồ sơ. Hãy kiểm tra dữ liệu hoặc xe đang được phiếu sửa chữa sử dụng.\n" + ex.getMessage(),

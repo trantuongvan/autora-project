@@ -161,7 +161,7 @@ public class QLPhuTung extends JPanel {
         );
         root.them(pnlHeader, 0);
 
-        JPanel pnlFilterRow = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel pnlFilterRow = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 12, 8));
         fTimKiem.setPreferredSize(new Dimension(230, 40));
         UIComponents.styleCombo(cboHangSanXuat);
         UIComponents.styleCombo(cboKhoangGia);

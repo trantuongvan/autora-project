@@ -573,12 +573,12 @@ public class QLTienDoSuaChuaController {
         ));
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
 
-        row.add(UIComponents.label(item.getPhuTung().getMaSKU(), UIConstants.FONT_FORM_LABEL.deriveFont(13.5f), UIConstants.TEXT_DARK),
-                QLTienDoSuaChua.cotGrid(0, 0.16));
-        row.add(UIComponents.label(item.getPhuTung().getTenPhuTung(), UIConstants.FONT_BODY.deriveFont(13.5f), UIConstants.TEXT_DARK),
-                QLTienDoSuaChua.cotGrid(1, 0.34));
-        row.add(UIComponents.label(item.getPhuTung().getHangSanXuat(), UIConstants.FONT_BODY.deriveFont(13.5f), UIConstants.TEXT_DARK),
-                QLTienDoSuaChua.cotGrid(2, 0.14));
+        row.add(UIComponents.oBangTuDung(UIComponents.label(item.getPhuTung().getMaSKU(), UIConstants.FONT_FORM_LABEL.deriveFont(13.5f), UIConstants.TEXT_DARK)),
+                UIComponents.cotBangTuDung(0, 0.20));
+        row.add(UIComponents.oBangTuDung(UIComponents.label(item.getPhuTung().getTenPhuTung(), UIConstants.FONT_BODY.deriveFont(13.5f), UIConstants.TEXT_DARK)),
+                UIComponents.cotBangTuDung(1, 0.42));
+        row.add(UIComponents.oBangTuDung(UIComponents.label(item.getPhuTung().getHangSanXuat(), UIConstants.FONT_BODY.deriveFont(13.5f), UIConstants.TEXT_DARK)),
+                UIComponents.cotBangTuDung(2, 0.20));
 
         JPanel pnlTon = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 6, 0));
         JLabel lblTon = UIComponents.label(String.valueOf(item.getPhuTung().getSoLuongTon()), UIConstants.FONT_FORM_LABEL.deriveFont(13.5f), UIConstants.TEXT_DARK);
@@ -586,7 +586,7 @@ public class QLTienDoSuaChuaController {
         if (NghiepVuKho.duoiNguongCanhBao(item.getPhuTung())) {
             pnlTon.add(new JLabel(new UIComponents.LineIcon(UIComponents.Loai.ALERT, UIConstants.STATUS_WARNING, 16)));
         }
-        row.add(pnlTon, QLTienDoSuaChua.cotGrid(3, 0.12));
+        row.add(UIComponents.oBangTuDung(pnlTon), UIComponents.cotBangTuDung(3, 0.18));
 
         JPanel pnlStepper = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 4, 0));
         JButton btnTru = taoNutStepper("−");
@@ -625,7 +625,7 @@ public class QLTienDoSuaChuaController {
         pnlStepper.add(btnTru);
         pnlStepper.add(txtSL);
         pnlStepper.add(btnCong);
-        row.add(pnlStepper, QLTienDoSuaChua.cotGrid(4, 0.18));
+        row.add(UIComponents.oBangTuDung(pnlStepper, QLTienDoSuaChua.COT_SO_LUONG), UIComponents.cotBangTuDung(4, 0));
 
         JButton btnXoa = UIComponents.nutIcon(new UIComponents.LineIcon(UIComponents.Loai.TRASH, UIConstants.TEXT_MUTED, 17));
         btnXoa.addActionListener(e -> {
@@ -635,7 +635,7 @@ public class QLTienDoSuaChuaController {
         });
         JPanel pnlXoa = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 0, 0));
         pnlXoa.add(btnXoa);
-        row.add(pnlXoa, QLTienDoSuaChua.cotGrid(5, 0.06));
+        row.add(UIComponents.oBangTuDung(pnlXoa, QLTienDoSuaChua.COT_XOA), UIComponents.cotBangTuDung(5, 0));
 
         return row;
     }

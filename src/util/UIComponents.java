@@ -136,6 +136,33 @@ public final class UIComponents {
         @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
 
+    /** Vùng màn hình dùng được quanh c, đã trừ thanh tác vụ. */
+    public static Rectangle vungManHinh(Component c) {
+        GraphicsConfiguration gc = c.getGraphicsConfiguration();
+        Rectangle man = gc.getBounds();
+        Insets le = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        return new Rectangle(man.x + le.left, man.y + le.top,
+                man.width - le.left - le.right, man.height - le.top - le.bottom);
+    }
+
+    /**
+     * Gọi sau khi đặt cỡ hộp thoại: thu hộp thoại vào vùng màn hình dùng được để nút ở đáy không bị cắt.
+     * Phần thân hộp thoại phải nằm trong thanh cuộn thì phần bị thu mới xem được.
+     */
+    public static void vuaManHinh(Window w) {
+        vuaVung(w, vungManHinh(w.getOwner() != null ? w.getOwner() : w));
+    }
+
+    static void vuaVung(Window w, Rectangle vung) {
+        int cao = Math.min(w.getHeight(), vung.height);
+        // Thân bị thu thì hiện thanh cuộn dọc; nới ngang bằng bề rộng thanh cuộn để nội dung không bị cắt bên phải.
+        int rong = Math.min(w.getWidth() + (cao < w.getHeight() ? 18 : 0), vung.width);
+        w.setSize(rong, cao);
+        w.setLocationRelativeTo(w.getOwner());
+        w.setLocation(Math.max(vung.x, Math.min(w.getX(), vung.x + vung.width - rong)),
+                Math.max(vung.y, Math.min(w.getY(), vung.y + vung.height - cao)));
+    }
+
     public static JScrollPane cuonTrang(JComponent view) {
         JScrollPane sp = new JScrollPane(view, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -602,6 +629,135 @@ public final class UIComponents {
      * Ô bảng sửa được: vẽ như một ô nhập có viền (thêm mũi tên nếu là ô chọn) để nhìn là biết bấm vào được.
      * Khi bảng không cho sửa ô đó (phiếu đã khóa) thì vẽ như chữ thường. Giá trị bằng {@code goiY} hiện chữ nhạt.
      */
+    /**
+     * Ô của bảng tự dựng (một JPanel tiêu đề và mỗi dòng một JPanel GridBagLayout), ở tiêu đề và từng dòng:
+     * bỏ bề rộng theo nội dung để cột chỉ chia theo tỷ lệ của {@link #cotBangTuDung}, nhờ vậy tiêu đề và mọi dòng
+     * thẳng cột. Không bọc thì GridBagLayout cộng bề rộng chữ vào mỗi cột, dòng nào chữ dài thì lệch khỏi tiêu đề.
+     * Gọi sau khi đã đặt kích thước riêng cho ô.
+     */
+    public static <T extends JComponent> T oBangTuDung(T o) {
+        return oBangTuDung(o, 0);
+    }
+
+    /**
+     * Như {@link #oBangTuDung(JComponent)} nhưng cột luôn rộng ít nhất {@code rong}, cho ô có nhiều nút
+     * (cụm tăng giảm số lượng) không được co nhỏ hơn nội dung. Tiêu đề và mọi dòng của cột phải dùng cùng {@code rong}.
+     */
+    public static <T extends JComponent> T oBangTuDung(T o, int rong) {
+        if (o instanceof JTextField) {
+            // Ô nhập có số cột thì bỏ qua bề rộng đặt tay và tự tính theo số cột.
+            ((JTextField) o).setColumns(0);
+        }
+        int cao = o.getPreferredSize().height;
+        o.setPreferredSize(new Dimension(rong, cao));
+        o.setMinimumSize(new Dimension(rong, cao));
+        return o;
+    }
+
+    /** Cột thứ x của bảng tự dựng, rộng theo tỷ lệ; dùng cùng tỷ lệ ở tiêu đề và mọi dòng. */
+    public static GridBagConstraints cotBangTuDung(int x, double tyLe) {
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.gridx = x;
+        gc.gridy = 0;
+        gc.weightx = tyLe;
+        gc.fill = GridBagConstraints.HORIZONTAL;
+        gc.anchor = GridBagConstraints.WEST;
+        gc.insets = new Insets(0, 4, 0, 4);
+        return gc;
+    }
+
+    /**
+     * Như FlowLayout (một dòng trông y hệt), nhưng khi hết chỗ ngang thì xuống dòng và tự cao thêm.
+     * FlowLayout thường giữ chiều cao một dòng nên nút rớt xuống dòng hai bị che mất.
+     * {@code khoangDong}: khoảng cách giữa các dòng.
+     */
+    public static class DongTuXuong extends FlowLayout {
+        private final int khoangDong;
+        private int caoDaBao = -1;
+
+        public DongTuXuong(int canLe, int khoangNgang, int khoangDong) {
+            super(canLe, khoangNgang, 0);
+            this.khoangDong = khoangDong;
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container t) {
+            Dimension d = xep(t, false);
+            caoDaBao = d.height;
+            return d;
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container t) {
+            Dimension d = xep(t, false);
+            d.width = 0;
+            return d;
+        }
+
+        @Override
+        public void layoutContainer(Container t) {
+            Dimension d = xep(t, true);
+            // Bề ngang mới làm đổi số dòng so với lần báo cha: báo cha tính lại chiều cao.
+            if (caoDaBao >= 0 && d.height != caoDaBao) {
+                caoDaBao = d.height;
+                SwingUtilities.invokeLater(t::revalidate);
+            }
+        }
+
+        private Dimension xep(Container t, boolean datViTri) {
+            synchronized (t.getTreeLock()) {
+                Insets le = t.getInsets();
+                int rong = t.getWidth();
+                for (Container cha = t.getParent(); rong <= 0 && cha != null; cha = cha.getParent()) {
+                    rong = cha.getWidth();
+                }
+                int toiDa = rong > 0 ? rong - le.left - le.right : Integer.MAX_VALUE;
+                int ngang = getHgap();
+                java.util.List<Component> dong = new java.util.ArrayList<>();
+                int rongDong = ngang, caoDong = 0, y = le.top, rongNhat = 0;
+                for (Component c : t.getComponents()) {
+                    if (!c.isVisible()) {
+                        continue;
+                    }
+                    Dimension d = c.getPreferredSize();
+                    if (!dong.isEmpty() && rongDong + d.width + ngang > toiDa) {
+                        if (datViTri) {
+                            datDong(t, dong, y, rongDong, caoDong);
+                        }
+                        rongNhat = Math.max(rongNhat, rongDong);
+                        y += caoDong + khoangDong;
+                        dong.clear();
+                        rongDong = ngang;
+                        caoDong = 0;
+                    }
+                    dong.add(c);
+                    rongDong += d.width + ngang;
+                    caoDong = Math.max(caoDong, d.height);
+                }
+                if (!dong.isEmpty()) {
+                    if (datViTri) {
+                        datDong(t, dong, y, rongDong, caoDong);
+                    }
+                    rongNhat = Math.max(rongNhat, rongDong);
+                    y += caoDong;
+                }
+                return new Dimension(rongNhat + le.left + le.right, y + le.bottom);
+            }
+        }
+
+        private void datDong(Container t, java.util.List<Component> dong, int y, int rongDong, int caoDong) {
+            Insets le = t.getInsets();
+            int con = t.getWidth() - le.left - le.right - rongDong;
+            int canLe = getAlignment();
+            int x = le.left + getHgap() + (canLe == RIGHT || canLe == TRAILING ? con : canLe == CENTER ? con / 2 : 0);
+            for (Component c : dong) {
+                Dimension d = c.getPreferredSize();
+                c.setBounds(x, y + (caoDong - d.height) / 2, d.width, d.height);
+                x += d.width + getHgap();
+            }
+        }
+    }
+
     public static class OChinhSuaRenderer implements TableCellRenderer {
         private final JPanel nen = new JPanel(new BorderLayout());
         private final JPanel hop = new JPanel(new BorderLayout(6, 0));

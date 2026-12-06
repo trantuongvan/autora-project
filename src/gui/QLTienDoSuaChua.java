@@ -304,8 +304,9 @@ public class QLTienDoSuaChua extends JPanel {
         hangTim.add(btnTaiDuLieu, BorderLayout.EAST);
         pnlTopTrai.them(hangTim, 12);
 
-        // Dùng WrapFlowLayout để các nhãn lọc ("Hoàn thành") tự động rớt xuống dòng dưới
-        JPanel pnlFilterPills = UIComponents.trong(new WrapFlowLayout(FlowLayout.LEFT, 6, 6));
+        // Các nhãn lọc ("Hoàn thành") tự rớt xuống dòng dưới khi thẻ hẹp
+        JPanel pnlFilterPills = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 6, 6));
+        pnlFilterPills.setBorder(new EmptyBorder(6, 0, 6, 0));
         for (int i = 0; i < CAC_TAB_LOC.length; i++) {
             JButton b = taoNutPillLoc(CAC_TAB_LOC[i], i == 0);
             btnLocTrangThai[i] = b;
@@ -523,6 +524,10 @@ public class QLTienDoSuaChua extends JPanel {
         return UIComponents.cuonTrang(root);
     }
 
+    /** Bề rộng cố định của cột số lượng (nút −, ô số, nút +) và cột Xóa, dùng chung cho tiêu đề và dòng; phần dư chia cho các cột chữ. */
+    public static final int COT_SO_LUONG = 140;
+    public static final int COT_XOA = 36;
+
     private JPanel taoHeaderBangPhuTungYC() {
         JPanel header = new JPanel(new GridBagLayout());
         header.setBackground(UIComponents.tint(UIConstants.APP_BG, 0.45f));
@@ -532,24 +537,13 @@ public class QLTienDoSuaChua extends JPanel {
         ));
         Font f = UIConstants.FONT_FORM_LABEL.deriveFont(13f);
         Color c = UIConstants.TEXT_MUTED;
-        header.add(UIComponents.label("Mã SKU", f, c), cotGrid(0, 0.16));
-        header.add(UIComponents.label("Tên phụ tùng", f, c), cotGrid(1, 0.34));
-        header.add(UIComponents.label("Hãng", f, c), cotGrid(2, 0.14));
-        header.add(UIComponents.label("Tồn kho", f, c), cotGrid(3, 0.12));
-        header.add(UIComponents.label("Số lượng yêu cầu", f, c), cotGrid(4, 0.18));
-        header.add(UIComponents.label("Xóa", f, c), cotGrid(5, 0.06));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Mã SKU", f, c)), UIComponents.cotBangTuDung(0, 0.20));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Tên phụ tùng", f, c)), UIComponents.cotBangTuDung(1, 0.42));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Hãng", f, c)), UIComponents.cotBangTuDung(2, 0.20));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Tồn kho", f, c)), UIComponents.cotBangTuDung(3, 0.18));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Số lượng yêu cầu", f, c), COT_SO_LUONG), UIComponents.cotBangTuDung(4, 0));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Xóa", f, c), COT_XOA), UIComponents.cotBangTuDung(5, 0));
         return header;
-    }
-
-    public static GridBagConstraints cotGrid(int x, double weightx) {
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.gridx = x;
-        gc.gridy = 0;
-        gc.weightx = weightx;
-        gc.fill = GridBagConstraints.HORIZONTAL;
-        gc.anchor = GridBagConstraints.WEST;
-        gc.insets = new Insets(0, 4, 0, 4);
-        return gc;
     }
 
     private void cauhinhOThongTinKhoa(JTextField txt, boolean nenXam) {
@@ -753,70 +747,6 @@ public class QLTienDoSuaChua extends JPanel {
         }
     }
 
-    /**
-     * FlowLayout thông minh tự động tính lại chiều cao khi các nút lọc ("Hoàn thành")
-     * tràn chiều ngang và rớt xuống dòng tiếp theo.
-     */
-    private static class WrapFlowLayout extends FlowLayout {
-        public WrapFlowLayout(int align, int hgap, int vgap) {
-            super(align, hgap, vgap);
-        }
-
-        @Override
-        public Dimension preferredLayoutSize(Container target) {
-            return computeSize(target);
-        }
-
-        @Override
-        public Dimension minimumLayoutSize(Container target) {
-            Dimension d = computeSize(target);
-            d.width = 100;
-            return d;
-        }
-
-        private Dimension computeSize(Container target) {
-            synchronized (target.getTreeLock()) {
-                int targetWidth = target.getWidth();
-                Container p = target.getParent();
-                while (targetWidth <= 0 && p != null) {
-                    targetWidth = p.getWidth();
-                    p = p.getParent();
-                }
-                if (targetWidth <= 0) targetWidth = 340;
-
-                int hgap = getHgap();
-                int vgap = getVgap();
-                Insets insets = target.getInsets();
-                int maxWidth = Math.max(100, targetWidth - (insets.left + insets.right + hgap * 2));
-
-                int dimWidth = 0;
-                int dimHeight = insets.top + vgap;
-                int rowWidth = 0;
-                int rowHeight = 0;
-
-                int nmembers = target.getComponentCount();
-                for (int i = 0; i < nmembers; i++) {
-                    Component m = target.getComponent(i);
-                    if (m.isVisible()) {
-                        Dimension d = m.getPreferredSize();
-                        if (rowWidth == 0 || rowWidth + hgap + d.width <= maxWidth) {
-                            if (rowWidth > 0) rowWidth += hgap;
-                            rowWidth += d.width;
-                            rowHeight = Math.max(rowHeight, d.height);
-                        } else {
-                            dimWidth = Math.max(dimWidth, rowWidth);
-                            dimHeight += rowHeight + vgap;
-                            rowWidth = d.width;
-                            rowHeight = d.height;
-                        }
-                    }
-                }
-                dimWidth = Math.max(dimWidth, rowWidth);
-                dimHeight += rowHeight + vgap + insets.bottom;
-                return new Dimension(dimWidth, dimHeight);
-            }
-        }
-    }
 
     public static class ProgressBarBoGoc extends JComponent {
         private int percent = 0;

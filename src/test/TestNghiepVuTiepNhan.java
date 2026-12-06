@@ -184,9 +184,16 @@ public class TestNghiepVuTiepNhan {
                 && NghiepVuPhieu.trangThaiTheoTienDo(chonSan, false) == TrangThaiPhieu.HOAN_THANH);
         loi("Tiếp nhận ở tương lai", () -> new PhieuTiepNhanVaSuaChua().setThoiGianTiepNhan(LocalDateTime.now().plusDays(1)));
 
-        dung("VIN đúng", QLTiepNhanSuaChuaController.soVinHopLe("1HGCR2F83HA001234"));
-        dung("VIN ngắn", !QLTiepNhanSuaChuaController.soVinHopLe("VINTEST"));
-        dung("VIN có chữ O", !QLTiepNhanSuaChuaController.soVinHopLe("1HGCR2F83HO001234"));
+        dung("VIN đúng", entity.Xe.loiVin("1HGCR2F83HA001234") == null);
+        dung("VIN chữ thường được viết hoa", entity.Xe.loiVin(" 1hgcr2f83ha001234 ") == null);
+        dung("VIN để trống được", entity.Xe.loiVin("") == null);
+        dung("VIN ngắn", entity.Xe.loiVin("VINTEST") != null);
+        dung("VIN có chữ O", entity.Xe.loiVin("1HGCR2F83HO001234") != null);
+        dung("Dòng xe bắt buộc", entity.Xe.loiDong(" ") != null && entity.Xe.loiDong("Civic") == null);
+        dung("Hãng xe bắt buộc", entity.Xe.loiHang("") != null && entity.Xe.loiHang("Honda") == null);
+        dung("Năm để trống được", entity.Xe.loiNam("") == null && entity.Xe.docNam("") == null);
+        dung("Năm sai bị từ chối", entity.Xe.loiNam("20x1") != null && entity.Xe.loiNam("1800") != null);
+        dung("Năm đúng", entity.Xe.loiNam("2021") == null && entity.Xe.docNam("2021") == 2021);
         KhachHang kh = khachMau("0911000009");
         dat("Email và mã số thuế được để trống", () -> {
             kh.setEmail("");

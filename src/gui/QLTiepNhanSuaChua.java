@@ -158,8 +158,8 @@ public class QLTiepNhanSuaChua extends JPanel {
 
     private JPanel taoThePhuongTien() {
         JPanel than = than();
-        than.add(luoi(3, o("Biển số", true, txtBienSo), o("Số khung", true, txtSoKhung), o("Hãng xe", true, cboHangXe),
-                o("Dòng xe", true, cboDongXe), o("Đời xe", true, txtDoiXe), o("Màu sơn", true, txtMauSon)));
+        than.add(luoi(3, o("Biển số", true, txtBienSo), o("Số khung", false, txtSoKhung), o("Hãng xe", true, cboHangXe),
+                o("Dòng xe", true, cboDongXe), o("Đời xe", false, txtDoiXe), o("Màu sơn", false, txtMauSon)));
         return the("Thông tin phương tiện", Loai.CAR, than);
     }
 

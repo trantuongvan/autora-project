@@ -134,6 +134,13 @@ public class ChiTietPhieuSuaChuaController {
         view.getTableModel().setRowCount(0);
         double tong = 0;
         int stt = 1;
+        List<Integer> khoaTho = new ArrayList<>();
+        for (int i = 0; i < danhSach.size(); i++) {
+            if (!duocDoiTho(danhSach.get(i))) {
+                khoaTho.add(i);
+            }
+        }
+        view.datDongKhoaTho(khoaTho);
         for (ChiTietSuaChua_DichVu d : danhSach) {
             view.getTableModel().addRow(new Object[] {stt++, d.getDichVu().getTenDichVu(), thoHienThi(d.getKyThuatVien()),
                 d.getTrangThaiTienDo(), dinhDangTien.format(d.getTienCongThucTe())});
@@ -175,7 +182,8 @@ public class ChiTietPhieuSuaChuaController {
         }
         List<Integer> dongTrong = new ArrayList<>();
         for (int i = 0; i < danhSach.size(); i++) {
-            if (!(view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_THO) instanceof NhanVien)) {
+            if (!(view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_THO) instanceof NhanVien)
+                    && duocDoiTho(danhSach.get(i))) {
                 dongTrong.add(i);
             }
         }
@@ -252,6 +260,10 @@ public class ChiTietPhieuSuaChuaController {
         view.getTxtGhiChuKyThuat().setText(ghiChu);
     }
 
+    private static boolean duocDoiTho(ChiTietSuaChua_DichVu d) {
+        return NghiepVuPhieu.duocDoiThoHangMuc(d, PhienDangNhap.getHienTai().getVaiTro());
+    }
+
     private void luuPhanCong() {
         if (view.getTblChiTiet().isEditing()) {
             view.getTblChiTiet().getCellEditor().stopCellEditing();
@@ -260,7 +272,9 @@ public class ChiTietPhieuSuaChuaController {
             for (int i = 0; i < danhSach.size(); i++) {
                 ChiTietSuaChua_DichVu d = danhSach.get(i);
                 Object tho = view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_THO);
-                d.setKyThuatVien(tho instanceof NhanVien ? (NhanVien) tho : null);
+                if (duocDoiTho(d)) {
+                    d.setKyThuatVien(tho instanceof NhanVien ? (NhanVien) tho : null);
+                }
                 d.setTienCongThucTe(util.FormatUtil.parseCurrency(
                         String.valueOf(view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_TIEN_CONG))));
             }

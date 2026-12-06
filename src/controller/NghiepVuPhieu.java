@@ -10,6 +10,7 @@ import entity.PhieuTiepNhanVaSuaChua;
 import entity.TrangThaiHoaDon;
 import entity.TrangThaiPhieu;
 import entity.TrangThaiTienDo;
+import entity.VaiTro;
 
 import dao.PhanCong_Dao;
 import entity.DichVu;
@@ -249,6 +250,14 @@ public final class NghiepVuPhieu {
             throw ex;
         }
         return phanCong;
+    }
+
+    /**
+     * Thợ của hạng mục đã bắt đầu hoặc đã xong chỉ chủ cửa hàng được đổi,
+     * để việc đang làm dở hay công đã làm không bị chuyển sang người khác.
+     */
+    public static boolean duocDoiThoHangMuc(ChiTietSuaChua_DichVu ct, VaiTro vaiTro) {
+        return vaiTro == VaiTro.CHU_CUA_HANG || ct.getTrangThaiTienDo() == TrangThaiTienDo.CHO_SUA;
     }
 
     /** Kỹ thuật viên chỉ đổi hạng mục của mình hoặc chưa giao ai; mã rỗng (chủ cửa hàng) đổi được mọi hạng mục. */

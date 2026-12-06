@@ -58,6 +58,47 @@ public class Xe {
         this.soVIN = soVIN == null ? "" : soVIN.trim();
     }
 
+    // Quy tắc lưu hồ sơ xe, dùng chung cho Tiếp nhận xe và Hồ sơ xe: bắt buộc biển số, hãng, dòng, chủ xe;
+    // VIN, năm, màu có thể để trống nhưng đã nhập thì phải đúng. Mỗi hàm trả về câu lỗi, null là hợp lệ.
+    // Không đặt trong setter để xe đã lưu từ trước vẫn đọc được.
+
+    public static String loiHang(String hang) {
+        return hang == null || hang.trim().isEmpty() ? "Chưa nhập hãng xe." : null;
+    }
+
+    public static String loiDong(String dong) {
+        return dong == null || dong.trim().isEmpty() ? "Chưa nhập dòng xe." : null;
+    }
+
+    public static String loiVin(String vin) {
+        if (vin == null || vin.trim().isEmpty()) {
+            return null;
+        }
+        return chuanVin(vin).matches("^[A-HJ-NPR-Z0-9]{17}$") ? null
+                : "VIN phải đủ 17 chữ hoặc số, không có I, O, Q.";
+    }
+
+    public static String chuanVin(String vin) {
+        return vin == null ? "" : vin.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    public static String loiNam(String nam) {
+        if (nam == null || nam.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            int n = Integer.parseInt(nam.trim());
+            return n < 1886 || n > 2100 ? "Năm sản xuất không hợp lệ." : null;
+        } catch (NumberFormatException ex) {
+            return "Năm phải là số, ví dụ 2021.";
+        }
+    }
+
+    /** Năm đã qua {@link #loiNam}; trống thì null. */
+    public static Integer docNam(String nam) {
+        return nam == null || nam.trim().isEmpty() ? null : Integer.valueOf(nam.trim());
+    }
+
     public String getHangXe() {
         return hangXe;
     }

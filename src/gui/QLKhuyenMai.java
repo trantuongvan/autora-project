@@ -99,9 +99,10 @@ public class QLKhuyenMai extends JPanel {
         the.add(UIComponents.label("Quản lý khuyến mãi", UIConstants.FONT_PAGE_TITLE, UIConstants.TEXT_DARK),
                 BorderLayout.NORTH);
 
-        JPanel than = UIComponents.trong(new GridBagLayout());
-        than.add(taoHangThongKe(), UIComponents.gbc(0, 0, 1, 1, 18, 0));
-        than.add(taoHangLoc(oTimKiem), UIComponents.gbc(0, 1, 1, 1, 18, 0));
+        // CotDoc: hàng lọc rộng hơn thẻ thì chỉ co ngang; GridBagLayout thường ép cả chiều cao làm ô lọc bị cắt.
+        UIComponents.CotDoc than = new UIComponents.CotDoc();
+        than.them(taoHangThongKe(), 18);
+        than.them(taoHangLoc(oTimKiem), 18);
         the.add(than, BorderLayout.CENTER);
         return the;
     }

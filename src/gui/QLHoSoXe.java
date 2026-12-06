@@ -60,6 +60,10 @@ public class QLHoSoXe extends JPanel {
     private String maChuSoHuuCanChon;
     private final JLabel lblLoiBienSo = UIComponents.errorLabel();
     private final JLabel lblLoiChuSoHuu = UIComponents.errorLabel();
+    private final JLabel lblLoiVIN = UIComponents.errorLabel();
+    private final JLabel lblLoiHang = UIComponents.errorLabel();
+    private final JLabel lblLoiDong = UIComponents.errorLabel();
+    private final JLabel lblLoiNam = UIComponents.errorLabel();
     private final JButton btnHuy = UIComponents.nutPhu("Hủy");
     private final JButton btnLuu = UIComponents.nutChinh("Lưu hồ sơ", UIConstants.PRIMARY);
 
@@ -86,7 +90,7 @@ public class QLHoSoXe extends JPanel {
         timKiem.setPreferredSize(new Dimension(460, 40));
         txtTimKiem = timKiem.getTextField();
         JPanel hangTim = UIComponents.trong(new BorderLayout());
-        JPanel trai = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel trai = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 8, 8));
         trai.add(timKiem);
         cboLocHang.addItem(TAT_CA_HANG);
         for (String hang : HANG_DONG.keySet()) cboLocHang.addItem(hang);
@@ -94,7 +98,7 @@ public class QLHoSoXe extends JPanel {
         cboLocHang.setPreferredSize(new Dimension(180, 40));
         trai.add(cboLocHang);
         trai.add(btnTaiDuLieu);
-        hangTim.add(trai, BorderLayout.WEST);
+        hangTim.add(trai, BorderLayout.CENTER);
         hangTim.add(UIComponents.label("Bấm vào dòng để hiện hồ sơ lên biểu mẫu", UIConstants.FONT_BODY.deriveFont(13f), UIConstants.TEXT_MUTED), BorderLayout.EAST);
         noiDung.them(hangTim, 18);
 
@@ -169,25 +173,29 @@ public class QLHoSoXe extends JPanel {
         than.add(UIComponents.formLabel("VIN", false), UIComponents.gbc(2, 0, 2, 0.44, 0, 0));
         than.add(txtBienSo, UIComponents.gbc(0, 1, 2, 0.56, 6, 12));
         than.add(txtVIN, UIComponents.gbc(2, 1, 2, 0.44, 6, 0));
-        than.add(lblLoiBienSo, UIComponents.gbc(0, 2, 2, 0, 4, 0));
+        than.add(lblLoiBienSo, UIComponents.gbc(0, 2, 2, 0, 4, 12));
+        than.add(lblLoiVIN, UIComponents.gbc(2, 2, 2, 0, 4, 0));
 
-        than.add(UIComponents.formLabel("Hãng", false), UIComponents.gbc(0, 3, 1, 0.25, 14, 12));
-        than.add(UIComponents.formLabel("Dòng", false), UIComponents.gbc(1, 3, 1, 0.25, 14, 12));
+        than.add(UIComponents.formLabel("Hãng", true), UIComponents.gbc(0, 3, 1, 0.25, 14, 12));
+        than.add(UIComponents.formLabel("Dòng", true), UIComponents.gbc(1, 3, 1, 0.25, 14, 12));
         than.add(UIComponents.formLabel("Năm", false), UIComponents.gbc(2, 3, 1, 0.25, 14, 12));
         than.add(UIComponents.formLabel("Màu", false), UIComponents.gbc(3, 3, 1, 0.25, 14, 0));
         than.add(cboHang, UIComponents.gbc(0, 4, 1, 0.25, 6, 12));
         than.add(cboDong, UIComponents.gbc(1, 4, 1, 0.25, 6, 12));
         than.add(txtNam, UIComponents.gbc(2, 4, 1, 0.25, 6, 12));
         than.add(txtMauSon, UIComponents.gbc(3, 4, 1, 0.25, 6, 0));
+        than.add(lblLoiHang, UIComponents.gbc(0, 5, 1, 0.25, 4, 12));
+        than.add(lblLoiDong, UIComponents.gbc(1, 5, 1, 0.25, 4, 12));
+        than.add(lblLoiNam, UIComponents.gbc(2, 5, 2, 0.25, 4, 0));
 
-        than.add(UIComponents.formLabel("Chủ sở hữu", true), UIComponents.gbc(0, 5, 4, 1, 14, 0));
-        than.add(cboChuSoHuu, UIComponents.gbc(0, 6, 4, 1, 6, 0));
-        than.add(lblLoiChuSoHuu, UIComponents.gbc(0, 7, 4, 1, 4, 0));
+        than.add(UIComponents.formLabel("Chủ sở hữu", true), UIComponents.gbc(0, 6, 4, 1, 14, 0));
+        than.add(cboChuSoHuu, UIComponents.gbc(0, 7, 4, 1, 6, 0));
+        than.add(lblLoiChuSoHuu, UIComponents.gbc(0, 8, 4, 1, 4, 0));
 
         JPanel nut = UIComponents.trong(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         nut.add(btnHuy);
         nut.add(btnLuu);
-        than.add(nut, UIComponents.gbc(0, 8, 4, 1, 16, 0));
+        than.add(nut, UIComponents.gbc(0, 9, 4, 1, 16, 0));
         the.add(than, BorderLayout.CENTER);
         return the;
     }
@@ -340,8 +348,7 @@ public class QLHoSoXe extends JPanel {
         txtNam.setText(xe.getDoiXe() == null ? "" : xe.getDoiXe().toString());
         txtMauSon.setText(xe.getMauSon());
         chonChuSoHuu();
-        hienLoiBienSo(null);
-        hienLoiChuSoHuu(null);
+        xoaLoi();
     }
 
     public void setDanhSachChuSoHuu(List<String> hienThi) {
@@ -382,8 +389,7 @@ public class QLHoSoXe extends JPanel {
         cboDong.setSelectedIndex(0);
         txtNam.setText("");
         if (cboChuSoHuu.getItemCount() > 0) cboChuSoHuu.setSelectedIndex(0);
-        hienLoiBienSo(null);
-        hienLoiChuSoHuu(null);
+        xoaLoi();
     }
 
     /** msg = null để xóa lỗi. Đồng thời bôi đỏ / bỏ bôi đỏ viền ô nhập. */
@@ -395,6 +401,35 @@ public class QLHoSoXe extends JPanel {
     public void hienLoiChuSoHuu(String msg) {
         UIComponents.showError(lblLoiChuSoHuu, msg);
         UIComponents.setError(cboChuSoHuu, msg != null);
+    }
+
+    public void hienLoiVIN(String msg) {
+        UIComponents.showError(lblLoiVIN, msg);
+        UIComponents.setError(txtVIN, msg != null);
+    }
+
+    public void hienLoiHang(String msg) {
+        UIComponents.showError(lblLoiHang, msg);
+        UIComponents.setError(cboHang, msg != null);
+    }
+
+    public void hienLoiDong(String msg) {
+        UIComponents.showError(lblLoiDong, msg);
+        UIComponents.setError(cboDong, msg != null);
+    }
+
+    public void hienLoiNam(String msg) {
+        UIComponents.showError(lblLoiNam, msg);
+        UIComponents.setError(txtNam, msg != null);
+    }
+
+    public void xoaLoi() {
+        hienLoiBienSo(null);
+        hienLoiChuSoHuu(null);
+        hienLoiVIN(null);
+        hienLoiHang(null);
+        hienLoiDong(null);
+        hienLoiNam(null);
     }
 
     /**

@@ -57,7 +57,7 @@ public class QLPhieuSuaChua extends JPanel {
         util.ChonNgay.ganNgay(txtTuNgay, txtDenNgay);
         txtTuNgay.setPreferredSize(new Dimension(130, 40));
         txtDenNgay.setPreferredSize(new Dimension(130, 40));
-        JPanel hangLoc = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel hangLoc = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 8, 8));
         hangLoc.add(timKiem);
         hangLoc.add(cboLocTrangThai);
         hangLoc.add(txtTuNgay);

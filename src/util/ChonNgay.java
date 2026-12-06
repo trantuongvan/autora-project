@@ -12,6 +12,7 @@ import javax.swing.JTextField;
 import javax.swing.SpinnerDateModel;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
+import java.awt.Rectangle;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -123,7 +124,17 @@ public final class ChonNgay {
             }
         });
         popup.add(noiDung);
-        popup.show(o, 0, o.getHeight());
+        // Swing chỉ đẩy lịch vào trong màn hình, không tránh thanh tác vụ, nên ô giờ ở đáy lịch bị che.
+        // Không đủ chỗ dưới ô thì mở lên trên; trên cũng thiếu thì kê sát mép trên thanh tác vụ.
+        Rectangle vung = UIComponents.vungManHinh(o);
+        int cao = popup.getPreferredSize().height;
+        int dinhO = o.getLocationOnScreen().y;
+        int day = vung.y + vung.height;
+        int y = o.getHeight();
+        if (dinhO + y + cao > day) {
+            y = dinhO - cao >= vung.y ? -cao : day - cao - dinhO;
+        }
+        popup.show(o, 0, y);
     }
 
     private static LocalDateTime doc(String chuoi, boolean coGio) {

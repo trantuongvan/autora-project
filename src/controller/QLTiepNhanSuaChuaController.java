@@ -267,7 +267,7 @@ public class QLTiepNhanSuaChuaController {
                         + (ketQuaPhanCong == null ? "" : "\n" + ketQuaPhanCong));
             }
         } catch (NumberFormatException ex) {
-            view.hienLoi("Số km và đời xe phải là số nguyên.");
+            view.hienLoi("Số km phải là số nguyên.");
         } catch (IllegalArgumentException ex) {
             view.hienLoi(ex.getMessage());
         } catch (SQLException ex) {
@@ -361,22 +361,22 @@ public class QLTiepNhanSuaChuaController {
         if (!Xe.bienSoHopLe(bienSo)) {
             throw new IllegalArgumentException("Biển số không đúng định dạng, ví dụ 51H-123.45.");
         }
-        String soVin = view.getTxtSoKhung().getText().trim().toUpperCase(Locale.ROOT);
-        if (!soVinHopLe(soVin)) {
-            throw new IllegalArgumentException("Số khung (VIN) phải đủ 17 ký tự chữ và số, không dùng I, O, Q.");
+        String soVin = view.getTxtSoKhung().getText();
+        String nam = view.getTxtDoiXe().getText();
+        // Cùng quy tắc với màn Hồ sơ xe (entity.Xe).
+        for (String loi : new String[] {Xe.loiVin(soVin), Xe.loiHang(view.getHangXe()), Xe.loiDong(view.getDongXe()), Xe.loiNam(nam)}) {
+            if (loi != null) {
+                throw new IllegalArgumentException(loi);
+            }
         }
         Xe xe = new Xe();
         xe.setBienSo(bienSo);
-        xe.setSoVIN(soVin);
+        xe.setSoVIN(Xe.chuanVin(soVin));
         xe.setHangXe(view.getHangXe());
-        xe.setDongXe(batBuoc(view.getDongXe(), "Dòng xe"));
-        xe.setDoiXe(Integer.valueOf(view.getTxtDoiXe().getText().trim()));
-        xe.setMauSon(batBuoc(view.getTxtMauSon().getText(), "Màu sơn"));
+        xe.setDongXe(view.getDongXe());
+        xe.setDoiXe(Xe.docNam(nam));
+        xe.setMauSon(view.getTxtMauSon().getText());
         return xe;
-    }
-
-    public static boolean soVinHopLe(String soVin) {
-        return soVin != null && soVin.matches("^[A-HJ-NPR-Z0-9]{17}$");
     }
 
     private static LocalDateTime docDuKien(String nhap) {

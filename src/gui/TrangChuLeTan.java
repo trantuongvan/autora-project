@@ -30,9 +30,15 @@ public class TrangChuLeTan extends JPanel {
         void chuyenMan(String card, String maPhieu);
     }
 
-    public static final String CARD_TIEP_NHAN = "QL_TIEP_NHAN";
-    public static final String CARD_HO_SO_XE = "QL_HO_SO_XE";
+    public static final String CARD_PHIEU = "QL_PHIEU";
+    public static final String CARD_HOA_DON = "QL_HOA_DON";
     public static final String CARD_BAN_GIAO = "QL_BAN_GIAO";
+    /** Không phải màn hình: lập hóa đơn mới cho phiếu được bấm. */
+    public static final String CARD_LAP_HOA_DON = "LAP_HOA_DON";
+    public static final String BAN_GIAO = "Bàn giao →";
+    public static final String LAP_HOA_DON = "Lập hóa đơn →";
+    public static final String THU_TIEN = "Thu tiền →";
+    public static final String XEM_PHIEU = "Xem phiếu";
     public static final int COT_THAO_TAC = 5;
 
     private final JLabel lblXinChao = new JLabel("Xin chào, đây là tình hình gara hôm nay.");
@@ -42,6 +48,7 @@ public class TrangChuLeTan extends JPanel {
     private final JLabel lblSoDaBanGiao = new JLabel("00");
     private final JLabel lblThongTinBang = new JLabel();
     private final JLabel lblCapNhat = new JLabel();
+    private final List<String> maMo = new ArrayList<>();
     private final JLabel lblXemTatCa = new JLabel("<html><u>Xem tất cả</u></html>");
     private final JTextField txtTimKiem;
     private final JTable tblDanhSach;
@@ -187,23 +194,23 @@ public class TrangChuLeTan extends JPanel {
             public void mouseClicked(MouseEvent e) {
                 int row = tblDanhSach.rowAtPoint(e.getPoint());
                 if (row < 0 || tblDanhSach.columnAtPoint(e.getPoint()) != COT_THAO_TAC) return;
-                String ma = String.valueOf(tableModel.getValueAt(row, 0));
                 String thaoTac = String.valueOf(tableModel.getValueAt(row, COT_THAO_TAC));
-                dieuHuong.chuyenMan(cardTheoThaoTac(thaoTac), ma);
+                dieuHuong.chuyenMan(cardTheoThaoTac(thaoTac), maMo.get(tblDanhSach.convertRowIndexToModel(row)));
             }
         });
         lblXemTatCa.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                dieuHuong.chuyenMan(CARD_TIEP_NHAN, null);
+                dieuHuong.chuyenMan(CARD_PHIEU, null);
             }
         });
     }
 
     private static String cardTheoThaoTac(String thaoTac) {
-        if (thaoTac.startsWith("Bàn giao") || thaoTac.startsWith("In phiếu")) return CARD_BAN_GIAO;
-        if (thaoTac.startsWith("Hồ sơ xe")) return CARD_HO_SO_XE;
-        return CARD_TIEP_NHAN;
+        if (BAN_GIAO.equals(thaoTac)) return CARD_BAN_GIAO;
+        if (LAP_HOA_DON.equals(thaoTac)) return CARD_LAP_HOA_DON;
+        if (THU_TIEN.equals(thaoTac)) return CARD_HOA_DON;
+        return CARD_PHIEU;
     }
 
     private static Color mauTrangThai(String s) {
@@ -233,10 +240,14 @@ public class TrangChuLeTan extends JPanel {
         lblSoDaBanGiao.setText(String.format("%02d", daBanGiaoHomNay));
     }
 
-    /** Mỗi dòng: {maPhieu, bienSo, khachHang, xe, trangThai, thaoTac}. */
+    /** Mỗi dòng: {maPhieu, bienSo, khachHang, xe, trangThai, thaoTac, maCanMo}; maCanMo không hiện ra bảng. */
     public void setDanhSach(List<Object[]> dong) {
         tableModel.setRowCount(0);
-        for (Object[] r : dong) tableModel.addRow(r);
+        maMo.clear();
+        for (Object[] r : dong) {
+            tableModel.addRow(java.util.Arrays.copyOf(r, COT_THAO_TAC + 1));
+            maMo.add(String.valueOf(r[COT_THAO_TAC + 1]));
+        }
         lblThongTinBang.setText(dong.size() + " phiếu gần nhất \u2022 Ngày " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
         lblCapNhat.setText("Cập nhật lúc " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         UIComponents.canChieuCaoBang(tblDanhSach, 3, 7);

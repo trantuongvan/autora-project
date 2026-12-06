@@ -37,11 +37,13 @@ public class ChiTietPhieuSuaChua extends JPanel {
     private final JTextArea txtGhiChuKyThuat = new JTextArea(3, 20);
 
     private boolean khoa;
+    /** Dòng không được đổi thợ (hạng mục đã bắt đầu, người dùng không phải chủ cửa hàng). */
+    private final java.util.Set<Integer> dongKhoaTho = new java.util.HashSet<>();
     private final DefaultTableModel tableModel = new DefaultTableModel(
             new String[] {"STT", "Hạng mục dịch vụ", "Thợ phụ trách", "Trạng thái", "Tiền công (đ)"}, 0) {
         @Override
         public boolean isCellEditable(int hang, int cot) {
-            return !khoa && (cot == COT_THO || cot == COT_TIEN_CONG);
+            return !khoa && (cot == COT_TIEN_CONG || cot == COT_THO && !dongKhoaTho.contains(hang));
         }
     };
     private final JTable tblChiTiet = new JTable(tableModel);
@@ -237,6 +239,7 @@ public class ChiTietPhieuSuaChua extends JPanel {
     public JTable getTblChiTiet() { return tblChiTiet; }
     public DefaultTableModel getTableModel() { return tableModel; }
     public JComboBox<Object> getCboThoTrongBang() { return cboThoTrongBang; }
+    public void datDongKhoaTho(java.util.Collection<Integer> dong) { dongKhoaTho.clear(); dongKhoaTho.addAll(dong); }
     public JComboBox<DichVu> getCboDichVu() { return cboDichVu; }
     public JButton getBtnThemDichVu() { return btnThemDichVu; }
     public JButton getBtnXoaDichVu() { return btnXoaDichVu; }

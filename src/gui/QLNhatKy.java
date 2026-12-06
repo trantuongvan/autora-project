@@ -32,7 +32,7 @@ public class QLNhatKy extends JPanel {
                 new LineIcon(Loai.SEARCH, UIConstants.TEXT_MUTED), true);
         timKiem.setPreferredSize(new Dimension(420, 40));
         txtTimKiem = timKiem.getTextField();
-        JPanel hang = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel hang = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 8, 8));
         hang.add(timKiem);
         fTuNgay.setPreferredSize(new Dimension(150, 40));
         fDenNgay.setPreferredSize(new Dimension(150, 40));

@@ -52,6 +52,7 @@ public class TestPhanCong {
     public static void main(String[] args) throws Exception {
         kiemTraCongPhut();
         kiemTraKhongCanCsdl();
+        kiemTraKhoaThoHangMuc();
         kiemTraEntity();
         kiemTraDuLieuMau();
         kiemTraChonTheoKyNangVaCa();
@@ -312,6 +313,11 @@ public class TestPhanCong {
         PhieuTiepNhanVaSuaChua cu = dao.findById(ma);
         dao.capNhatPhanCong(ma, "NV0005", cu.getGhiChuKyThuat());
         thucThi("UPDATE TaiKhoan SET trangThai = 0 WHERE maNV = 'NV0005'");
+        // Lễ tân chỉ mở được ô thợ của hạng mục chưa bắt đầu.
+        ChiTietSuaChua_DichVu dong0 = new ChiTietSuaChua_DichVu_Dao().findByPhieu(ma).get(0);
+        String tienDoCu = dong0.getTrangThaiTienDo().getText();
+        String dieuKien = " WHERE maPhieuTNSC = '" + ma + "' AND maDichVu = '" + dong0.getDichVu().getMaDichVu() + "'";
+        thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Chờ sửa'" + dieuKien);
         util.PhienDangNhap.batDau(new util.PhienDangNhap("NV0003", "NV0003", "Lễ tân", VaiTro.LE_TAN));
         try {
             javax.swing.SwingUtilities.invokeAndWait(() -> {
@@ -331,6 +337,7 @@ public class TestPhanCong {
         } finally {
             util.PhienDangNhap.ketThuc();
             thucThi("UPDATE TaiKhoan SET trangThai = 1 WHERE maNV = 'NV0005'");
+            thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'" + tienDoCu + "'" + dieuKien);
             dao.capNhatPhanCong(ma, cu.getNhanVienPhuTrach() == null ? null : cu.getNhanVienPhuTrach().getMaNV(),
                     cu.getGhiChuKyThuat());
         }
@@ -577,6 +584,18 @@ public class TestPhanCong {
         } catch (Exception ex) {
             dung(ten + " - sai loại lỗi " + ex, false);
         }
+    }
+
+    private static void kiemTraKhoaThoHangMuc() {
+        ChiTietSuaChua_DichVu ct = new ChiTietSuaChua_DichVu();
+        ct.setTrangThaiTienDo(entity.TrangThaiTienDo.CHO_SUA);
+        dung("Lễ tân đổi được thợ của hạng mục chờ sửa", controller.NghiepVuPhieu.duocDoiThoHangMuc(ct, VaiTro.LE_TAN));
+        ct.setTrangThaiTienDo(entity.TrangThaiTienDo.DANG_SUA);
+        dung("Lễ tân không đổi được thợ của hạng mục đang sửa", !controller.NghiepVuPhieu.duocDoiThoHangMuc(ct, VaiTro.LE_TAN));
+        dung("Chủ cửa hàng đổi được thợ của hạng mục đang sửa", controller.NghiepVuPhieu.duocDoiThoHangMuc(ct, VaiTro.CHU_CUA_HANG));
+        ct.setTrangThaiTienDo(entity.TrangThaiTienDo.HOAN_THANH);
+        dung("Lễ tân không đổi được thợ của hạng mục đã xong", !controller.NghiepVuPhieu.duocDoiThoHangMuc(ct, VaiTro.LE_TAN));
+        dung("Chủ cửa hàng đổi được thợ của hạng mục đã xong", controller.NghiepVuPhieu.duocDoiThoHangMuc(ct, VaiTro.CHU_CUA_HANG));
     }
 
     private static void dung(String ten, boolean ketQua) {
