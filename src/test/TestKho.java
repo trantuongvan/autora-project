@@ -588,7 +588,7 @@ public class TestKho {
                 + "INSERT INTO PhieuTiepNhanVaSuaChua (maPhieuTNSC, bienSo, maKH, maNV_LapPhieu, trangThai, thoiGianTiepNhan) "
                 + "VALUES (@ma, '60A-456.78', 'KH0003', 'NV0002', N'Hoàn thành', DATEADD(DAY, -400, GETDATE())); "
                 + "INSERT INTO ChiTietSuaChua_DichVu (maPhieuTNSC, maDichVu, maNV_KyThuat, trangThaiTienDo, tienCongThucTe) "
-                + "VALUES (@ma, CASE WHEN @i % 2 = 0 THEN 'DV0002' ELSE 'DV0004' END, 'NV0005', N'Hoàn thành', 1); "
+                + "VALUES (CASE WHEN @i = 1 AND 'a' = 'A' THEN LOWER(@ma) ELSE @ma END, CASE WHEN @i % 2 = 0 THEN 'DV0002' ELSE 'DV0004' END, 'NV0005', N'Hoàn thành', 1); "
                 + "SET @i = @i + 1; END");
         List<PhieuTiepNhanVaSuaChua> ds = new dao.TienDoSuaChua_Dao().searchPhieuĐượcGiao("", "", "Tất cả");
         int dung = 0;

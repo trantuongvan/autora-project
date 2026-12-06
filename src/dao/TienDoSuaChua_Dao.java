@@ -80,9 +80,10 @@ public class TienDoSuaChua_Dao {
         List<String> ma = new ArrayList<>(theoMa.keySet());
         for (int tu = 0; tu < ma.size(); tu += SO_MA_MOI_LAN) {
             List<String> nhom = ma.subList(tu, Math.min(tu + SO_MA_MOI_LAN, ma.size()));
-            String sql = "SELECT c.maPhieuTNSC AS maPhieuDv, " + ChiTietSuaChua_DichVu_Dao.COT_DICH_VU
+            String sql = "SELECT p.maPhieuTNSC AS maPhieuDv, " + ChiTietSuaChua_DichVu_Dao.COT_DICH_VU
                     + ChiTietSuaChua_DichVu_Dao.TU_DICH_VU
-                    + "WHERE c.maPhieuTNSC IN (" + String.join(", ", java.util.Collections.nCopies(nhom.size(), "?")) + ") "
+                    + "JOIN PhieuTiepNhanVaSuaChua p ON p.maPhieuTNSC = c.maPhieuTNSC "
+                    + "WHERE p.maPhieuTNSC IN (" + String.join(", ", java.util.Collections.nCopies(nhom.size(), "?")) + ") "
                     + "ORDER BY c.maPhieuTNSC, c.maDichVu";
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 for (int i = 0; i < nhom.size(); i++) {
