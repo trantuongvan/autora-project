@@ -108,7 +108,7 @@ public class TienDoSuaChua_Dao {
         }
     }
 
-    private List<ChiTietSuaChua_DichVu> findDichVuByPhieu(Connection c, PhieuTiepNhanVaSuaChua phieu) throws SQLException {
+    static List<ChiTietSuaChua_DichVu> findDichVuByPhieu(Connection c, PhieuTiepNhanVaSuaChua phieu) throws SQLException {
         String sql = "SELECT " + ChiTietSuaChua_DichVu_Dao.COT_DICH_VU + ChiTietSuaChua_DichVu_Dao.TU_DICH_VU
                 + "WHERE c.maPhieuTNSC = ? "
                 + "ORDER BY c.maDichVu ASC";
@@ -144,10 +144,11 @@ public class TienDoSuaChua_Dao {
      * Trả về false khi phiếu đã có hóa đơn hoặc đã hủy (màn hình có thể đang hiện dữ liệu cũ).
      */
     public boolean capNhatTienDoHangMuc(String maPhieuTNSC, String maDichVu, TrangThaiTienDo trangThaiHangMucMoi,
-            BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai, String tenDangNhap) throws SQLException {
+            TrangThaiTienDo trangThaiHangMucCu, BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai, String tenDangNhap) throws SQLException {
         String sqlUpdateDV = "UPDATE d SET trangThaiTienDo = ? FROM ChiTietSuaChua_DichVu d "
                 + "JOIN PhieuTiepNhanVaSuaChua p ON p.maPhieuTNSC = d.maPhieuTNSC "
-                + "WHERE d.maPhieuTNSC = ? AND d.maDichVu = ? AND " + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED;
+                + "WHERE d.maPhieuTNSC = ? AND d.maDichVu = ? AND " + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED
+                + (trangThaiHangMucCu == null ? "" : " AND d.trangThaiTienDo = ?");
         String sqlUpdatePhieu = "UPDATE PhieuTiepNhanVaSuaChua SET trangThai = ? WHERE maPhieuTNSC = ?";
 
         try (Connection c = ConnectDB.getConnection()) {
@@ -163,6 +164,9 @@ public class TienDoSuaChua_Dao {
                 psDV.setString(1, trangThaiHangMucMoi.getText());
                 psDV.setString(2, maPhieuTNSC);
                 psDV.setString(3, maDichVu);
+                if (trangThaiHangMucCu != null) {
+                    psDV.setString(4, trangThaiHangMucCu.getText());
+                }
                 if (psDV.executeUpdate() != 1) {
                     c.rollback();
                     c.setAutoCommit(oldAuto);

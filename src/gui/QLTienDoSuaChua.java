@@ -48,7 +48,7 @@ public class QLTienDoSuaChua extends JPanel {
             new UIComponents.LineIcon(UIComponents.Loai.SEARCH, UIConstants.TEXT_MUTED, 16),
             true
     );
-    private final String[] CAC_TAB_LOC = {"Chưa xong", "Tất cả", "Chờ sửa", "Đang sửa", "Chờ phụ tùng", "Hoàn thành"};
+    private final String[] CAC_TAB_LOC = {"Chưa xong", "Tất cả", "Chờ kiểm tra", "Đang kiểm tra", "Chờ sửa", "Đang sửa", "Chờ phụ tùng", "Hoàn thành"};
     private final JButton btnTaiDuLieu = UIComponents.nutTaiDuLieu();
     private final JButton[] btnLocTrangThai = new JButton[CAC_TAB_LOC.length];
     private final JPanel pnlDanhSachPhieu = new JPanel();
@@ -90,7 +90,16 @@ public class QLTienDoSuaChua extends JPanel {
 
     private final JButton btnMoYeuCauPhuTung = new NutVienMau("Yêu cầu phụ tùng", UIConstants.ROLE_RECEPTION);
     private final JButton btnCapNhatTrangThai = UIComponents.nutChinh("Cập nhật trạng thái", UIConstants.ROLE_MANAGER);
-    private final JButton btnThemHangMuc = UIComponents.nutPhu("+ Thêm hạng mục");
+    private final JButton btnThemHangMuc = UIComponents.nutPhu("+ Thêm hạng mục sửa");
+    private final JButton btnKiemTra = UIComponents.nutChinh("Bắt đầu kiểm tra", UIConstants.PRIMARY);
+    private final JPanel pnlKiemTra = UIComponents.trong(new BorderLayout(8, 10));
+    private final JLabel lblHuongDanKiemTra = new JLabel();
+    private final UIComponents.Badge badgeKiemTra = new UIComponents.Badge("Chờ kiểm tra", UIConstants.STATUS_DANGER);
+    private final JLabel lblTieuDeTrangThaiPhieu = UIComponents.label("Cập nhật trạng thái phiếu",
+            UIConstants.FONT_SECTION_TITLE.deriveFont(15f), UIConstants.TEXT_DARK);
+    private final JButton btnCapNhatHangMuc = UIComponents.nutPhu("Cập nhật hạng mục");
+    private final JLabel lblChuaCoHangMucSua = UIComponents.label("Chưa có hạng mục sửa chữa.",
+            UIConstants.FONT_BODY, UIConstants.TEXT_MUTED);
 
     // =========================================================================
     // THÀNH PHẦN MÀN HÌNH 3: LẬP PHIẾU YÊU CẦU PHỤ TÙNG
@@ -350,17 +359,31 @@ public class QLTienDoSuaChua extends JPanel {
         pnlGridInfo.add(oThongTin("Yêu cầu ban đầu", lblValYeuCau));
         pnlChiTiet.them(pnlGridInfo, 16);
 
-        // 4. Bảng Hạng mục dịch vụ được giao
-        // Nút thêm hạng mục chỉ hiện khi KTV đang kiểm tra xe (controller bật/tắt).
-        JPanel pnlTieuDeHangMuc = UIComponents.trong(new BorderLayout());
-        pnlTieuDeHangMuc.add(UIComponents.label("Hạng mục dịch vụ được giao", UIConstants.FONT_SECTION_TITLE.deriveFont(15f), UIConstants.TEXT_DARK), BorderLayout.WEST);
-        btnThemHangMuc.setToolTipText("Thêm việc cần sửa tìm thấy khi kiểm tra xe");
-        btnThemHangMuc.setVisible(false);
-        pnlTieuDeHangMuc.add(btnThemHangMuc, BorderLayout.EAST);
-        pnlChiTiet.them(pnlTieuDeHangMuc, 18);
+        JPanel dauKiemTra = UIComponents.trong(new BorderLayout(8, 0));
+        dauKiemTra.add(UIComponents.label("Kiểm tra xe", UIConstants.FONT_SECTION_TITLE.deriveFont(15f),
+                UIConstants.TEXT_DARK), BorderLayout.WEST);
+        dauKiemTra.add(badgeKiemTra, BorderLayout.EAST);
+        JPanel thaoTacKiemTra = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        thaoTacKiemTra.add(btnKiemTra);
+        thaoTacKiemTra.add(btnThemHangMuc);
+        pnlKiemTra.setBorder(BorderFactory.createCompoundBorder(new LineBorder(UIConstants.BORDER_COLOR, 1, true),
+                new EmptyBorder(12, 14, 12, 14)));
+        pnlKiemTra.add(dauKiemTra, BorderLayout.NORTH);
+        pnlKiemTra.add(lblHuongDanKiemTra, BorderLayout.CENTER);
+        pnlKiemTra.add(thaoTacKiemTra, BorderLayout.SOUTH);
+        pnlKiemTra.setVisible(false);
+        pnlChiTiet.them(pnlKiemTra, 16);
+
+        JPanel dauHangMuc = UIComponents.trong(new BorderLayout(8, 0));
+        dauHangMuc.add(UIComponents.label("Hạng mục sửa chữa", UIConstants.FONT_SECTION_TITLE.deriveFont(15f),
+                UIConstants.TEXT_DARK), BorderLayout.WEST);
+        dauHangMuc.add(btnCapNhatHangMuc, BorderLayout.EAST);
+        pnlChiTiet.them(dauHangMuc, 18);
+        pnlChiTiet.them(lblChuaCoHangMucSua, 6);
 
         cauhinhBangHangMuc();
         spHangMuc = UIComponents.cuonBang(tblHangMuc);
+        spHangMuc.setColumnHeaderView(tblHangMuc.getTableHeader());
         spHangMuc.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
         spHangMuc.setBorder(new LineBorder(UIConstants.BORDER_COLOR, 1, true));
         modelHangMuc.addTableModelListener(e -> SwingUtilities.invokeLater(this::capNhatChieuCaoBangHangMuc));
@@ -368,7 +391,7 @@ public class QLTienDoSuaChua extends JPanel {
         pnlChiTiet.them(spHangMuc, 8);
 
         // 5. Cập nhật trạng thái
-        pnlChiTiet.them(UIComponents.label("Cập nhật trạng thái", UIConstants.FONT_SECTION_TITLE.deriveFont(15f), UIConstants.TEXT_DARK), 18);
+        pnlChiTiet.them(lblTieuDeTrangThaiPhieu, 18);
 
         UIComponents.styleCombo(cboTrangThaiMoi);
         cboTrangThaiMoi.setPreferredSize(new Dimension(200, 42));
@@ -609,15 +632,24 @@ public class QLTienDoSuaChua extends JPanel {
             }
         });
 
-        tblHangMuc.getColumnModel().getColumn(2).setCellRenderer(
-                new UIComponents.BadgeRenderer(this::mauTrangThai)
-        );
+        tblHangMuc.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                    boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+                setBorder(new EmptyBorder(0, 12, 0, 0));
+                if (!selected) {
+                    setForeground(mauTrangThai(getText()));
+                }
+                return this;
+            }
+        });
     }
 
     public Color mauTrangThai(String s) {
         if (s == null) return UIConstants.TEXT_MUTED;
         if (s.startsWith(TrangThaiPhieu.HOAN_THANH.getText())) return UIConstants.STATUS_SUCCESS;
-        if (s.startsWith(TrangThaiPhieu.DANG_SUA.getText())) return UIConstants.PRIMARY;
+        if (s.startsWith(TrangThaiPhieu.DANG_SUA.getText()) || s.equals("Đang kiểm tra")) return UIConstants.PRIMARY;
         if (s.startsWith(TrangThaiPhieu.CHO_PHU_TUNG.getText())) return UIConstants.STATUS_WARNING;
         if (s.startsWith("Chờ sửa") || s.startsWith(TrangThaiPhieu.CHO_KIEM_TRA.getText())) return UIConstants.STATUS_DANGER;
         return UIConstants.TEXT_MUTED;
@@ -890,6 +922,28 @@ public class QLTienDoSuaChua extends JPanel {
     public JLabel getLblThongBaoLoiTrangThai() { return lblThongBaoLoiTrangThai; }
     public JButton getBtnMoYeuCauPhuTung() { return btnMoYeuCauPhuTung; }
     public JButton getBtnCapNhatTrangThai() { return btnCapNhatTrangThai; }
+    public void hienBuocKiemTra(String nhan, String huongDan, boolean coTheCapNhat, boolean dangKiemTra) {
+        pnlKiemTra.setVisible(nhan != null);
+        badgeKiemTra.set(nhan == null ? "" : nhan, "Kiểm tra xong".equals(nhan) ? UIConstants.STATUS_SUCCESS : mauTrangThai(nhan));
+        lblHuongDanKiemTra.setText("<html>" + huongDan + "</html>");
+        btnKiemTra.setText(dangKiemTra ? "Kết thúc kiểm tra" : "Bắt đầu kiểm tra");
+        btnKiemTra.setVisible(coTheCapNhat);
+        btnThemHangMuc.setVisible(coTheCapNhat && dangKiemTra);
+    }
+
+    public void hienHangMucSua(boolean coHangMuc) {
+        spHangMuc.setVisible(coHangMuc);
+        lblChuaCoHangMucSua.setVisible(!coHangMuc);
+    }
+
+    public void hienCapNhatTrangThaiPhieu(boolean hien) {
+        lblTieuDeTrangThaiPhieu.setVisible(hien);
+        cboTrangThaiMoi.setVisible(hien);
+        btnCapNhatTrangThai.setVisible(hien);
+    }
+
+    public JButton getBtnCapNhatHangMuc() { return btnCapNhatHangMuc; }
+    public JButton getBtnKiemTra() { return btnKiemTra; }
     public JButton getBtnThemHangMuc() { return btnThemHangMuc; }
 
     public JButton getBtnQuayLai() { return btnQuayLai; }

@@ -92,7 +92,7 @@ public class ChiTietSuaChua_DichVu_Dao {
                 + "(maPhieuTNSC, maDichVu, maNV_KyThuat, trangThaiTienDo, tienCongThucTe) "
                 + "SELECT ?, ?, ?, ?, ? "
                 + "WHERE EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? "
-                + "AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED + ") "
+                + "AND c.trangThaiTienDo = N'Đang sửa' AND " + NOT_LOCKED + ") "
                 + "AND NOT EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ?)";
         String sqlDuKien = "UPDATE PhieuTiepNhanVaSuaChua SET thoiGianDuKien = ? "
                 + "WHERE maPhieuTNSC = ? AND (thoiGianDuKien IS NULL OR thoiGianDuKien < ?)";

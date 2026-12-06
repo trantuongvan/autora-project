@@ -332,6 +332,23 @@ public class TestNghiepVuTiepNhan {
         String tho = ds.get(0).getKyThuatVien().getMaNV();
         String khac = "NV0005".equals(tho) ? "NV0006" : "NV0005";
         DichVu thayDau = new dao.DichVu_Dao().findById("DV0002");
+        dung("Phiếu kiểm tra nằm đúng bộ lọc trước khi bắt đầu",
+                controller.NghiepVuPhieu.timPhieuDuocGiao(tho, ma, "Chờ kiểm tra").size() == 1
+                && controller.NghiepVuPhieu.timPhieuDuocGiao(tho, ma, "Chờ sửa").isEmpty());
+        boolean chanNguoiKhac = false;
+        try {
+            controller.NghiepVuPhieu.capNhatKiemTra(ma, TrangThaiTienDo.CHO_SUA, khac, "ktv02");
+        } catch (IllegalArgumentException ex) {
+            chanNguoiKhac = true;
+        }
+        dung("KTV khác không bắt đầu được bước kiểm tra", chanNguoiKhac);
+        dung("Bắt đầu kiểm tra đúng một lần",
+                controller.NghiepVuPhieu.capNhatKiemTra(ma, TrangThaiTienDo.CHO_SUA, tho, "ktv01")
+                && !controller.NghiepVuPhieu.capNhatKiemTra(ma, TrangThaiTienDo.CHO_SUA, tho, "ktv01"));
+        List<PhieuTiepNhanVaSuaChua> dangKiemTra = controller.NghiepVuPhieu.timPhieuDuocGiao(tho, ma, "Đang kiểm tra");
+        dung("Phiếu đang kiểm tra rời tab chờ kiểm tra", dangKiemTra.size() == 1
+                && controller.NghiepVuPhieu.timPhieuDuocGiao(tho, ma, "Chờ kiểm tra").isEmpty());
+        doc.setDanhSachDichVu(chiTietDao.findByPhieu(ma));
         boolean chan = false;
         try {
             controller.NghiepVuPhieu.themHangMucSauKiemTra(doc, Arrays.asList(thayDau), khac, "ktv02");
@@ -395,10 +412,13 @@ public class TestNghiepVuTiepNhan {
         dung("Duyệt xuất phụ tùng khi chưa kiểm tra xong thì phiếu về Chờ kiểm tra",
                 dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA);
 
-        controller.NghiepVuPhieu.capNhatHangMuc(ma, DichVu.MA_KIEM_TRA_TONG_QUAT, TrangThaiTienDo.DANG_SUA, "ktv01");
-        dung("Đang kiểm tra thì phiếu vẫn Chờ kiểm tra", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA);
-        controller.NghiepVuPhieu.capNhatHangMuc(ma, DichVu.MA_KIEM_TRA_TONG_QUAT, TrangThaiTienDo.HOAN_THANH, "ktv01");
+        dung("Đang kiểm tra thì phiếu vẫn ở giai đoạn kiểm tra", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA);
+        dung("Kết thúc kiểm tra đúng một lần",
+                controller.NghiepVuPhieu.capNhatKiemTra(ma, TrangThaiTienDo.DANG_SUA, tho, "ktv01")
+                && !controller.NghiepVuPhieu.capNhatKiemTra(ma, TrangThaiTienDo.DANG_SUA, tho, "ktv01"));
         dung("Kiểm tra xong thì phiếu sang Đang sửa", dao.findById(ma).getTrangThai() == TrangThaiPhieu.DANG_SUA);
+        dung("Bước kiểm tra không tính vào phần trăm sửa chữa", controller.NghiepVuPhieu.phanTramTienDo(
+                controller.NghiepVuPhieu.timPhieuDuocGiao("", ma, "Đang sửa").get(0)) == 0);
 
         dung("Kiểm tra xong được bắt đầu sửa hạng mục", controller.NghiepVuPhieu.capNhatHangMuc(ma,
                 "DV0002", TrangThaiTienDo.DANG_SUA, "ktv01"));
@@ -412,6 +432,24 @@ public class TestNghiepVuTiepNhan {
         dung("Kiểm tra xong thì không thêm hạng mục từ màn hình KTV", chan
                 && !chiTietDao.themSauKiemTra(ma, Arrays.asList(dongMoi(ma, "DV0003")), null, "ktv01")
                 && chiTietDao.findByPhieu(ma).size() == 2);
+
+        PhieuTiepNhanVaSuaChua kiemTraThoi = phieuMau("59A-555.55");
+        controller.NghiepVuPhieu.tiepNhan(null, null, kiemTraThoi, new ArrayList<>());
+        String maKiemTra = kiemTraThoi.getMaPhieuTNSC();
+        String thoKiemTra = chiTietDao.findByPhieu(maKiemTra).get(0).getKyThuatVien().getMaNV();
+        dung("Bắt đầu phiếu chỉ kiểm tra",
+                controller.NghiepVuPhieu.capNhatKiemTra(maKiemTra, TrangThaiTienDo.CHO_SUA, thoKiemTra, "ktv01"));
+        String maYC3 = ycDao.nextId();
+        ycDao.insertWithDetails(new entity.PhieuYeuCauXuatKho(maYC3, LocalDateTime.now(), null, TrangThaiYeuCauXuat.CHO_XUAT,
+                new PhieuTiepNhanVaSuaChua(maKiemTra), new NhanVien(thoKiemTra), null),
+                Arrays.asList(new entity.ChiTietYeuCauXuatKho(new entity.PhieuYeuCauXuatKho(maYC3),
+                        new dao.PhuTung_Dao().findById("SKU_FLT01"), 1)), "ktv01");
+        dung("Kiểm tra xong nhưng còn yêu cầu kho thì tiếp tục chờ phụ tùng",
+                controller.NghiepVuPhieu.capNhatKiemTra(maKiemTra, TrangThaiTienDo.DANG_SUA, thoKiemTra, "ktv01")
+                && dao.findById(maKiemTra).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG);
+        dung("Phiếu chỉ kiểm tra hoàn thành sau khi xử lý yêu cầu kho cuối",
+                NghiepVuKho.tuChoiYeuCau(maYC3, "NV0004", "kho01")
+                && dao.findById(maKiemTra).getTrangThai() == TrangThaiPhieu.HOAN_THANH);
     }
 
     private static boolean tonTaiNhatKy(String hanhDong, String doiTuong, String cu, String moi, String nguoi) throws Exception {
