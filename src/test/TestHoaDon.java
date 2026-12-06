@@ -4,7 +4,6 @@ import com.itextpdf.text.pdf.PdfReader;
 import com.itextpdf.text.pdf.parser.PdfTextExtractor;
 import connection.ConnectDB;
 import controller.ChiTietHoaDonController;
-import controller.QLPhuTungController;
 import dao.HoaDon_Dao;
 import dao.Thue_Dao;
 import dao.TrangChuQuanLy_Dao;
@@ -104,11 +103,11 @@ public class TestHoaDon {
         loi("Giá nhập rỗng", () -> FormatUtil.parseCurrency(""));
         loi("Giá nhập chỉ có đ", () -> FormatUtil.parseCurrency("đ"));
         loi("Giá nhập null", () -> FormatUtil.parseCurrency(null));
-        kiem("Giá phụ tùng dấu chấm", QLPhuTungController.docGia("150.000") == 150000);
-        kiem("Giá phụ tùng dấu phẩy", QLPhuTungController.docGia("1,500,000") == 1500000);
-        kiem("Giá phụ tùng số thuần", QLPhuTungController.docGia("85000") == 85000);
-        loi("Giá phụ tùng thập phân", () -> QLPhuTungController.docGia("150.5"));
-        loi("Giá phụ tùng rỗng", () -> QLPhuTungController.docGia(" "));
+        kiem("Giá phụ tùng dấu chấm", FormatUtil.docGia("150.000") == 150000);
+        kiem("Giá phụ tùng dấu phẩy", FormatUtil.docGia("1,500,000") == 1500000);
+        kiem("Giá phụ tùng số thuần", FormatUtil.docGia("85000") == 85000);
+        loi("Giá phụ tùng thập phân", () -> FormatUtil.docGia("150.5"));
+        loi("Giá phụ tùng rỗng", () -> FormatUtil.docGia(" "));
     }
 
     private static void kiemTraQr() {
