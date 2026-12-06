@@ -343,38 +343,6 @@ public class PhieuTiepNhanVaSuaChua_Dao {
         }
     }
 
-    /** Chỉ đổi khi phiếu còn ở trạng thái cũ và chưa khóa; luồng hợp lệ do NghiepVuPhieu.doiTrangThai kiểm tra. */
-    public boolean capNhatTrangThai(String ma, TrangThaiPhieu cu, TrangThaiPhieu moi, String tenDangNhap) throws SQLException {
-        String sql = "UPDATE p SET trangThai = ? "
-                + "FROM PhieuTiepNhanVaSuaChua p "
-                + "WHERE p.maPhieuTNSC = ? AND p.trangThai = ? AND " + NOT_LOCKED
-                // Yêu cầu phụ tùng còn chờ thì phiếu ở lại Chờ phụ tùng, kể cả khi thủ kho vừa nhận yêu cầu mới.
-                + " AND NOT (p.trangThai = N'Chờ phụ tùng' AND EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
-                + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất'))"
-                + " AND NOT (? = N'Đang sửa' AND EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu d "
-                + "WHERE d.maPhieuTNSC = p.maPhieuTNSC AND d.maDichVu = ? AND d.trangThaiTienDo <> N'Hoàn thành'))";
-        try (Connection connection = ConnectDB.getConnection()) {
-            connection.setAutoCommit(false);
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, moi.getText());
-                statement.setString(2, ma);
-                statement.setString(3, cu.getText());
-                statement.setString(4, moi.getText());
-                statement.setString(5, DichVu.MA_KIEM_TRA_TONG_QUAT);
-                if (statement.executeUpdate() != 1) {
-                    connection.rollback();
-                    return false;
-                }
-                new NhatKy_Dao().ghi(connection, tenDangNhap, "Cập nhật trạng thái phiếu", ma, cu.getText(), moi.getText());
-                connection.commit();
-                return true;
-            } catch (SQLException | RuntimeException ex) {
-                connection.rollback();
-                throw ex;
-            }
-        }
-    }
-
     /**
      * Hủy phiếu: giữ lại dữ liệu để đối soát thay vì xóa, và ghi nhật ký trong cùng transaction.
      * Trả về false khi phiếu đã hủy hoặc đã có hóa đơn, phiếu bàn giao, yêu cầu xuất kho chưa bị từ chối.

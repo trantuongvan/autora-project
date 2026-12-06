@@ -111,7 +111,6 @@ public class QLTienDoSuaChuaController {
         }
 
         // 3. Khi đổi lựa chọn trong ComboBox trạng thái mới -> ẩn hộp báo lỗi cũ
-        view.getCboTrangThaiMoi().addActionListener(e -> view.getPnlHopLoiTrangThai().setVisible(false));
 
         // 4. Click đúp vào dòng hạng mục dịch vụ để đổi nhanh trạng thái hạng mục
         view.getTblHangMuc().addMouseListener(new MouseAdapter() {
@@ -123,8 +122,6 @@ public class QLTienDoSuaChuaController {
             }
         });
 
-        // 5. Nút "Cập nhật trạng thái"
-        view.getBtnCapNhatTrangThai().addActionListener(e -> xuLyCapNhatTrangThaiPhieu());
 
         // 5b. Nút "+ Thêm hạng mục": KTV kiểm tra xe thêm việc cần sửa
         view.getBtnCapNhatHangMuc().addActionListener(e -> capNhatHangMucDangChon());
@@ -249,6 +246,7 @@ public class QLTienDoSuaChuaController {
             view.getLblMaPhieuChiTiet().setText("Chưa chọn phiếu");
             view.getBadgeTrangThaiPhieu().set("Trống", UIConstants.TEXT_MUTED);
             view.getThanhTienDo().setPercent(0);
+            view.hienTienDoSua("");
             view.getLblValBienSo().setText("---");
             view.getLblValXe().setText("---");
             view.getLblValKhachHang().setText("---");
@@ -257,11 +255,9 @@ public class QLTienDoSuaChuaController {
             view.getLblValSoKm().setText("---");
             view.getLblValNhienLieu().setText("---");
             view.getLblValYeuCau().setText("---");
-            view.getBtnCapNhatTrangThai().setEnabled(false);
             view.getBtnMoYeuCauPhuTung().setEnabled(false);
             view.hienBuocKiemTra(null, "", "", false, false);
             view.hienHangMucSua(false);
-            view.hienCapNhatTrangThaiPhieu(false);
             return;
         }
 
@@ -272,6 +268,9 @@ public class QLTienDoSuaChuaController {
         String badgeText = p.getTrangThai() == TrangThaiPhieu.DANG_SUA ? (tt + " • " + pct + "%") : tt;
         view.getBadgeTrangThaiPhieu().set(badgeText, view.mauTrangThai(tt));
         view.getThanhTienDo().setPercent(pct);
+        int tongSua = NghiepVuPhieu.soHangMucSua(p, false);
+        view.hienTienDoSua(tongSua == 0 ? "Chưa có hạng mục sửa chữa"
+                : NghiepVuPhieu.soHangMucSua(p, true) + "/" + tongSua + " hạng mục sửa đã hoàn thành");
 
         view.getLblValBienSo().setText(p.getXe().getBienSo());
         view.getLblValXe().setText(p.getThongTinXeNgan());
@@ -298,10 +297,6 @@ public class QLTienDoSuaChuaController {
         }
 
         view.hienHangMucSua(!hangMucSuaHienThi.isEmpty());
-        view.hienCapNhatTrangThaiPhieu(kiemTra == null);
-        if (kiemTra == null) {
-            view.getCboTrangThaiMoi().setSelectedItem("Trạng thái mới: " + tt);
-        }
 
         boolean daThanhToan = true;
         try {
@@ -309,7 +304,6 @@ public class QLTienDoSuaChuaController {
         } catch (SQLException ex) {
             util.UIComponents.baoLoiCsdl(view, ex);
         }
-        view.getBtnCapNhatTrangThai().setEnabled(!daThanhToan);
         view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH);
         hienBuocKiemTra(p, kiemTra, daThanhToan);
         view.getBtnCapNhatHangMuc().setVisible(!daThanhToan && !hangMucSuaHienThi.isEmpty()
@@ -419,49 +413,6 @@ public class QLTienDoSuaChuaController {
             util.UIComponents.baoLoiCsdl(view, ex);
         }
         taiLai(phieuDangChon.getMaPhieuTNSC());
-    }
-
-    private void xuLyCapNhatTrangThaiPhieu() {
-        if (phieuDangChon == null) return;
-
-        String rawSelected = (String) view.getCboTrangThaiMoi().getSelectedItem();
-        if (rawSelected == null) return;
-        String nhanMoi = rawSelected.replace("Trạng thái mới:", "").trim();
-        TrangThaiPhieu moi = TrangThaiPhieu.tuNhan(nhanMoi);
-        TrangThaiPhieu cu = phieuDangChon.getTrangThai();
-        view.getPnlHopLoiTrangThai().setVisible(false);
-        if (moi == cu) return;
-
-        if (!NghiepVuPhieu.coTheChuyenSang(cu, moi)) {
-            hienLoiTrangThai("Trạng thái không hợp lệ: không thể chuyển từ '" + NghiepVuPhieu.trangThaiHienThiKTV(phieuDangChon)
-                    + "' sang '" + nhanMoi + "'. Vui lòng chọn lại.");
-            return;
-        }
-        if (moi == TrangThaiPhieu.HOAN_THANH && !NghiepVuPhieu.coTheHoanThanh(phieuDangChon)) {
-            hienLoiTrangThai("Chỉ hoàn thành được phiếu khi mọi hạng mục đã hoàn thành.");
-            return;
-        }
-        if (NghiepVuPhieu.canKiemTraTruoc(phieuDangChon, moi)) {
-            hienLoiTrangThai("Hoàn thành hạng mục \"Kiểm tra tổng quát\" trước khi bắt đầu sửa.");
-            return;
-        }
-        String ma = phieuDangChon.getMaPhieuTNSC();
-        try {
-            if (NghiepVuPhieu.doiTrangThai(ma, cu, moi, PhienDangNhap.getHienTai().getTenDangNhap())) {
-                JOptionPane.showMessageDialog(view, "Đã cập nhật trạng thái phiếu " + ma + " sang '" + nhanMoi + "'.",
-                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
-            } else {
-                JOptionPane.showMessageDialog(view, "Không cập nhật được phiếu " + ma
-                        + ": phiếu đã có hóa đơn, đã hủy hoặc đã đổi trạng thái.",
-                        "Cảnh báo", JOptionPane.WARNING_MESSAGE);
-            }
-            taiLai(ma);
-        } catch (IllegalArgumentException ex) {
-            hienLoiTrangThai(ex.getMessage());
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(view, "Lỗi cập nhật trạng thái: " + ex.getMessage(),
-                    "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
-        }
     }
 
     private void hienLoiTrangThai(String thongBao) {

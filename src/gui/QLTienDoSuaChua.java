@@ -55,6 +55,7 @@ public class QLTienDoSuaChua extends JPanel {
 
     private final JLabel lblMaPhieuChiTiet = UIComponents.label("---", UIConstants.FONT_PAGE_TITLE.deriveFont(22f), UIConstants.TEXT_DARK);
     private final UIComponents.Badge badgeTrangThaiPhieu = new UIComponents.Badge("Chờ sửa", UIConstants.STATUS_DANGER);
+    private final JLabel lblTienDoSua = UIComponents.label("", UIConstants.FONT_CAPTION, UIConstants.TEXT_MUTED);
     private final ProgressBarBoGoc thanhTienDo = new ProgressBarBoGoc();
 
     private final JLabel lblValBienSo = giaTriThongTin("---");
@@ -72,13 +73,6 @@ public class QLTienDoSuaChua extends JPanel {
     private final JTable tblHangMuc = new JTable(modelHangMuc);
     private JScrollPane spHangMuc;
 
-    private final JComboBox<String> cboTrangThaiMoi = new JComboBox<>(new String[]{
-            "Trạng thái mới: Chờ sửa",
-            "Trạng thái mới: Đang sửa",
-            "Trạng thái mới: Chờ phụ tùng",
-            "Trạng thái mới: Hoàn thành"
-    });
-
     private final UIComponents.RoundedPanel pnlHopLoiTrangThai = new UIComponents.RoundedPanel(
             8, UIComponents.tint(UIConstants.STATUS_DANGER, 0.90f), UIConstants.STATUS_DANGER
     );
@@ -89,15 +83,12 @@ public class QLTienDoSuaChua extends JPanel {
     );
 
     private final JButton btnMoYeuCauPhuTung = new NutVienMau("Yêu cầu phụ tùng", UIConstants.ROLE_RECEPTION);
-    private final JButton btnCapNhatTrangThai = UIComponents.nutChinh("Cập nhật trạng thái", UIConstants.ROLE_MANAGER);
     private final JButton btnThemHangMuc = UIComponents.nutPhu("+ Thêm hạng mục sửa");
     private final JButton btnKiemTra = UIComponents.nutChinh("Bắt đầu kiểm tra", UIConstants.PRIMARY);
     private final JPanel pnlKiemTra = UIComponents.trong(new BorderLayout(8, 10));
     private final JLabel lblNguoiKiemTra = UIComponents.label("", UIConstants.FONT_FORM_LABEL, UIConstants.TEXT_DARK);
     private final JLabel lblHuongDanKiemTra = new JLabel();
     private final UIComponents.Badge badgeKiemTra = new UIComponents.Badge("Chờ kiểm tra", UIConstants.STATUS_DANGER);
-    private final JLabel lblTieuDeTrangThaiPhieu = UIComponents.label("Cập nhật trạng thái phiếu",
-            UIConstants.FONT_SECTION_TITLE.deriveFont(15f), UIConstants.TEXT_DARK);
     private final JButton btnCapNhatHangMuc = UIComponents.nutPhu("Cập nhật hạng mục");
     private final JLabel lblChuaCoHangMucSua = UIComponents.label("Chưa có hạng mục sửa chữa.",
             UIConstants.FONT_BODY, UIConstants.TEXT_MUTED);
@@ -345,7 +336,7 @@ public class QLTienDoSuaChua extends JPanel {
         pnlChiTiet.them(pnlHeadPhieu, 0);
 
         // 2. Thanh Tiến độ
-        pnlChiTiet.them(UIComponents.label("Tiến độ", UIConstants.FONT_CAPTION.deriveFont(12f), UIConstants.TEXT_MUTED), 12);
+        pnlChiTiet.them(lblTienDoSua, 12);
         pnlChiTiet.them(thanhTienDo, 6);
 
         // 3. Lưới thông tin xe & khách hàng
@@ -394,14 +385,6 @@ public class QLTienDoSuaChua extends JPanel {
         capNhatChieuCaoBangHangMuc();
         pnlChiTiet.them(spHangMuc, 8);
 
-        // 5. Cập nhật trạng thái
-        pnlChiTiet.them(lblTieuDeTrangThaiPhieu, 18);
-
-        UIComponents.styleCombo(cboTrangThaiMoi);
-        cboTrangThaiMoi.setPreferredSize(new Dimension(200, 42));
-        cboTrangThaiMoi.setMinimumSize(new Dimension(200, 42));
-        pnlChiTiet.them(cboTrangThaiMoi, 8);
-
         // 6. Hộp cảnh báo lỗi chuyển trạng thái
         pnlHopLoiTrangThai.setLayout(new BorderLayout(10, 0));
         pnlHopLoiTrangThai.setBorder(new EmptyBorder(10, 14, 10, 14));
@@ -413,7 +396,6 @@ public class QLTienDoSuaChua extends JPanel {
         // 7. Hai nút hành động dưới cùng
         JPanel pnlActions = UIComponents.trong(new BorderLayout());
         pnlActions.add(btnMoYeuCauPhuTung, BorderLayout.WEST);
-        pnlActions.add(btnCapNhatTrangThai, BorderLayout.EAST);
         pnlChiTiet.them(pnlActions, 18);
 
         pnlChiTiet.ketThuc();
@@ -921,11 +903,9 @@ public class QLTienDoSuaChua extends JPanel {
     public JLabel getLblValYeuCau() { return lblValYeuCau; }
     public DefaultTableModel getModelHangMuc() { return modelHangMuc; }
     public JTable getTblHangMuc() { return tblHangMuc; }
-    public JComboBox<String> getCboTrangThaiMoi() { return cboTrangThaiMoi; }
     public JPanel getPnlHopLoiTrangThai() { return pnlHopLoiTrangThai; }
     public JLabel getLblThongBaoLoiTrangThai() { return lblThongBaoLoiTrangThai; }
     public JButton getBtnMoYeuCauPhuTung() { return btnMoYeuCauPhuTung; }
-    public JButton getBtnCapNhatTrangThai() { return btnCapNhatTrangThai; }
     public void hienBuocKiemTra(String nhan, String nguoiKiemTra, String huongDan, boolean coTheCapNhat, boolean dangKiemTra) {
         pnlKiemTra.setVisible(nhan != null);
         badgeKiemTra.set(nhan == null ? "" : nhan, "Kiểm tra xong".equals(nhan) ? UIConstants.STATUS_SUCCESS : mauTrangThai(nhan));
@@ -941,10 +921,8 @@ public class QLTienDoSuaChua extends JPanel {
         lblChuaCoHangMucSua.setVisible(!coHangMuc);
     }
 
-    public void hienCapNhatTrangThaiPhieu(boolean hien) {
-        lblTieuDeTrangThaiPhieu.setVisible(hien);
-        cboTrangThaiMoi.setVisible(hien);
-        btnCapNhatTrangThai.setVisible(hien);
+    public void hienTienDoSua(String text) {
+        lblTienDoSua.setText(text);
     }
 
     public JButton getBtnCapNhatHangMuc() { return btnCapNhatHangMuc; }
