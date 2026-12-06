@@ -71,6 +71,7 @@ public class QLKhuyenMai extends JPanel {
                 new LineIcon(Loai.REFRESH, UIConstants.PRIMARY),
                 new LineIcon(Loai.CLOSE, UIConstants.ROLE_TECH_STOCK),
                 new LineIcon(Loai.TRASH, UIConstants.ROLE_RECEPTION_LIGHT)));
+        UIComponents.conTroBieuTuong(tblDanhSach, COT_THAO_TAC, 4);
         UIComponents.datDoRong(tblDanhSach, 110, 220, 140, 140, 190, 90, 130, 150);
         theBang.add(UIComponents.cuonBang(tblDanhSach), BorderLayout.CENTER);
         noiDung.them(theBang, 18);

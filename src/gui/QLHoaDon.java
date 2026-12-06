@@ -69,6 +69,7 @@ public class QLHoaDon extends JPanel {
         tblDanhSach.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer(new ActionRenderer(
                 new LineIcon(Loai.PRINT, UIConstants.PRIMARY),
                 new LineIcon(Loai.TRASH, UIConstants.ROLE_RECEPTION_LIGHT)));
+        UIComponents.conTroBieuTuong(tblDanhSach, COT_THAO_TAC, 2);
         tblDanhSach.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         UIComponents.datDoRong(tblDanhSach, 100, 110, 170, 105, 95, 90, 95, 85, 85, 115, 115, 150, 125);
         the.add(UIComponents.cuonBang(tblDanhSach), BorderLayout.CENTER);

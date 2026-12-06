@@ -120,6 +120,7 @@ public class QLKhachHang extends JPanel {
         tblDanhSach.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer(new ActionRenderer(
                 new LineIcon(Loai.PENCIL, UIConstants.ROLE_RECEPTION),
                 new LineIcon(Loai.TRASH, UIConstants.ROLE_RECEPTION_LIGHT)));
+        UIComponents.conTroBieuTuong(tblDanhSach, COT_THAO_TAC, 2);
         UIComponents.datDoRong(tblDanhSach, 75, 140, 115, 120, 150, 135, 110, 110, 125, 112);
         // Dưới mức này ActionRenderer xuống dòng làm mất icon.
         tblDanhSach.getColumnModel().getColumn(COT_THAO_TAC).setMinWidth(112);

@@ -172,6 +172,7 @@ public class QLTaiKhoan extends JPanel {
         tblDanhSach.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer((t, v, chon, focus, dong, cot) ->
                 (TaiKhoan.BI_KHOA.equals(t.getValueAt(dong, COT_TRANG_THAI)) ? nutMoKhoa : nutKhoa)
                         .getTableCellRendererComponent(t, v, chon, focus, dong, cot));
+        UIComponents.conTroBieuTuong(tblDanhSach, COT_THAO_TAC, 3);
         tblDanhSach.setRowHeight(64);
         UIComponents.datDoRong(tblDanhSach, 90, 140, 80, 145, 112);
         tblDanhSach.getColumnModel().getColumn(0).setMinWidth(90);

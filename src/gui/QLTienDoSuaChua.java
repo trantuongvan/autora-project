@@ -358,8 +358,12 @@ public class QLTienDoSuaChua extends JPanel {
         btnThemHangMuc.setVisible(false);
         pnlTieuDeHangMuc.add(btnThemHangMuc, BorderLayout.EAST);
         pnlChiTiet.them(pnlTieuDeHangMuc, 18);
+        // Bấm đúp là cách duy nhất đổi trạng thái hạng mục, nên phải nói ra.
+        pnlChiTiet.them(UIComponents.label("Bấm đúp vào một hạng mục để đổi trạng thái",
+                UIConstants.FONT_BODY.deriveFont(13f), UIConstants.TEXT_MUTED), 4);
 
         cauhinhBangHangMuc();
+        tblHangMuc.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         spHangMuc = UIComponents.cuonBang(tblHangMuc);
         spHangMuc.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
         spHangMuc.setBorder(new LineBorder(UIConstants.BORDER_COLOR, 1, true));

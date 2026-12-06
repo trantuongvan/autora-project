@@ -13,7 +13,6 @@ import javax.swing.*;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.MatteBorder;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
@@ -138,16 +137,23 @@ public class ChiTietPhieuSuaChua extends JPanel {
         });
         tblChiTiet.getColumnModel().getColumn(3).setCellRenderer(new BadgeRenderer(ChiTietPhieuSuaChua::mauTienDo));
         UIComponents.datDoRong(tblChiTiet, 50, 340, 230, 110, 130);
-        DefaultTableCellRenderer veTien = new DefaultTableCellRenderer() {
+        // Hai cột sửa được vẽ như ô nhập; một lần bấm là mở, như ô nhập thật.
+        tblChiTiet.getColumnModel().getColumn(COT_THO).setCellRenderer(new OChinhSuaRenderer(true, SwingConstants.LEFT, CHO_PHAN_CONG));
+        tblChiTiet.getColumnModel().getColumn(COT_TIEN_CONG).setCellRenderer(new OChinhSuaRenderer(false, SwingConstants.RIGHT, null));
+        JTextField oTien = new JTextField();
+        oTien.setHorizontalAlignment(SwingConstants.RIGHT);
+        DefaultCellEditor suaTien = new DefaultCellEditor(oTien);
+        suaTien.setClickCountToStart(1);
+        tblChiTiet.getColumnModel().getColumn(COT_TIEN_CONG).setCellEditor(suaTien);
+        tblChiTiet.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
             @Override
-            public Component getTableCellRendererComponent(JTable t, Object v, boolean chon, boolean focus, int h, int c) {
-                super.getTableCellRendererComponent(t, v, chon, focus, h, c);
-                setBorder(new EmptyBorder(0, 0, 0, 16));
-                return this;
+            public void mouseMoved(java.awt.event.MouseEvent e) {
+                int h = tblChiTiet.rowAtPoint(e.getPoint());
+                int c = tblChiTiet.columnAtPoint(e.getPoint());
+                boolean sua = h >= 0 && c >= 0 && tblChiTiet.isCellEditable(h, c);
+                tblChiTiet.setCursor(Cursor.getPredefinedCursor(sua ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
             }
-        };
-        veTien.setHorizontalAlignment(SwingConstants.RIGHT);
-        tblChiTiet.getColumnModel().getColumn(COT_TIEN_CONG).setCellRenderer(veTien);
+        });
         UIComponents.canPhaiTieuDe(tblChiTiet, COT_TIEN_CONG);
 
         JPanel bangVaTong = UIComponents.trong(new BorderLayout(0, 8));

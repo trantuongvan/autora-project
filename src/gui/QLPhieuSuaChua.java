@@ -76,6 +76,7 @@ public class QLPhieuSuaChua extends JPanel {
         tblDanhSach.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer(new ActionRenderer(
                 new LineIcon(Loai.PENCIL, UIConstants.ROLE_RECEPTION),
                 new LineIcon(Loai.TRASH, UIConstants.ROLE_RECEPTION_LIGHT)));
+        UIComponents.conTroBieuTuong(tblDanhSach, COT_THAO_TAC, 2);
         UIComponents.datDoRong(tblDanhSach, 105, 95, 170, 125, 150, 80, 125, 110);
         theBang.add(UIComponents.cuonBang(tblDanhSach), BorderLayout.CENTER);
         noiDung.them(theBang, 12);

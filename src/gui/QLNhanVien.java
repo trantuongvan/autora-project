@@ -308,13 +308,7 @@ public class QLNhanVien extends JPanel {
         pnlKyNang.setVisible(cboViTri.getSelectedItem() == VaiTro.KY_THUAT_VIEN);
         btnDongXoa.addActionListener(e -> theXoa.setVisible(false));
         btnHuyXoa.addActionListener(e -> theXoa.setVisible(false));
-        tblDanhSach.addMouseMotionListener(new MouseAdapter() {
-            @Override
-            public void mouseMoved(MouseEvent e) {
-                boolean tren = UIComponents.viTriBieuTuong(tblDanhSach, e, COT_THAO_TAC, 2) >= 0;
-                tblDanhSach.setCursor(Cursor.getPredefinedCursor(tren ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
-            }
-        });
+        UIComponents.conTroBieuTuong(tblDanhSach, COT_THAO_TAC, 2);
         btnHuy.addActionListener(e -> {
             tblDanhSach.clearSelection();
             xoaTrangForm();

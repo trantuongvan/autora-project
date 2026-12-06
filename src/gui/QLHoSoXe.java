@@ -284,13 +284,7 @@ public class QLHoSoXe extends JPanel {
             if (dong != null) for (String d : dong) cboDong.addItem(d);
             cboDong.setSelectedIndex(0);
         });
-        tblDanhSach.addMouseMotionListener(new MouseAdapter() {
-            @Override
-            public void mouseMoved(MouseEvent e) {
-                boolean tren = UIComponents.viTriBieuTuong(tblDanhSach, e, COT_THAO_TAC, 2) >= 0;
-                tblDanhSach.setCursor(Cursor.getPredefinedCursor(tren ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
-            }
-        });
+        UIComponents.conTroBieuTuong(tblDanhSach, COT_THAO_TAC, 2);
         // Nút "Hủy" đưa form về trạng thái thêm mới (Controller có thể gán thêm listener)
         btnHuy.addActionListener(e -> {
             tblDanhSach.clearSelection();

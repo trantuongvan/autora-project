@@ -11,6 +11,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.*;
 import java.util.function.Function;
@@ -597,6 +598,53 @@ public final class UIComponents {
         }
     }
 
+    /**
+     * Ô bảng sửa được: vẽ như một ô nhập có viền (thêm mũi tên nếu là ô chọn) để nhìn là biết bấm vào được.
+     * Khi bảng không cho sửa ô đó (phiếu đã khóa) thì vẽ như chữ thường. Giá trị bằng {@code goiY} hiện chữ nhạt.
+     */
+    public static class OChinhSuaRenderer implements TableCellRenderer {
+        private final JPanel nen = new JPanel(new BorderLayout());
+        private final JPanel hop = new JPanel(new BorderLayout(6, 0));
+        private final JLabel chu = new JLabel();
+        private final JLabel muiTen = new JLabel("▾");
+        private final String goiY;
+
+        public OChinhSuaRenderer(boolean laOChon, int canLe, String goiY) {
+            this.goiY = goiY;
+            chu.setHorizontalAlignment(canLe);
+            muiTen.setFont(UIConstants.FONT_BODY.deriveFont(14f));
+            muiTen.setForeground(UIConstants.TEXT_MUTED);
+            hop.add(chu, BorderLayout.CENTER);
+            if (laOChon) {
+                hop.add(muiTen, BorderLayout.EAST);
+            }
+            nen.add(hop, BorderLayout.CENTER);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean foc, int r, int c) {
+            String s = v == null ? "" : v.toString();
+            boolean sua = t.isCellEditable(r, c);
+            Color nenDong = sel ? t.getSelectionBackground() : t.getBackground();
+            boolean laGoiY = s.equals(goiY);
+            chu.setText(s);
+            chu.setFont(UIConstants.FONT_BODY.deriveFont(laGoiY ? Font.ITALIC : Font.PLAIN, 14f));
+            chu.setForeground(laGoiY ? UIConstants.TEXT_MUTED : UIConstants.TEXT_DARK);
+            muiTen.setVisible(sua);
+            nen.setBackground(nenDong);
+            if (sua) {
+                nen.setBorder(new EmptyBorder(7, 8, 7, 8));
+                hop.setBackground(UIConstants.CARD_BG);
+                hop.setBorder(new CompoundBorder(new LineBorder(UIConstants.BORDER_COLOR, 1, true), new EmptyBorder(0, 10, 0, 10)));
+            } else {
+                nen.setBorder(null);
+                hop.setBackground(nenDong);
+                hop.setBorder(new EmptyBorder(0, 12, 0, 12));
+            }
+            return nen;
+        }
+    }
+
     /** Ô hiển thị nhãn trạng thái (badge) với màu theo nội dung. */
     public static class BadgeRenderer implements TableCellRenderer {
         private final Function<String, Color> mau;
@@ -663,6 +711,17 @@ public final class UIComponents {
         int idx = x / ActionRenderer.O_ICON;
         if (idx >= soIcon || x % ActionRenderer.O_ICON > 20) return -1;
         return idx;
+    }
+
+    /** Con trỏ bàn tay khi rê chuột lên biểu tượng của cột thao tác, để người dùng biết bấm được. */
+    public static void conTroBieuTuong(JTable t, int cot, int soIcon) {
+        t.addMouseMotionListener(new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                boolean tren = viTriBieuTuong(t, e, cot, soIcon) >= 0;
+                t.setCursor(Cursor.getPredefinedCursor(tren ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            }
+        });
     }
 
     // ==========================================================
