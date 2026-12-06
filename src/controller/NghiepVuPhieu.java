@@ -46,7 +46,7 @@ public final class NghiepVuPhieu {
     /** Phiếu có bước kiểm tra và bước đó chưa xong. */
     public static boolean dangChoKiemTra(PhieuTiepNhanVaSuaChua p) {
         ChiTietSuaChua_DichVu d = dongKiemTra(p);
-        return d != null && d.getTrangThaiTienDo() != TrangThaiTienDo.HOAN_THANH;
+        return trangThaiSauKiemTra(d == null ? null : d.getTrangThaiTienDo()) == TrangThaiPhieu.CHO_KIEM_TRA;
     }
 
     /** Chưa kiểm tra xong thì chưa được tự chuyển phiếu sang Đang sửa. */
@@ -72,14 +72,18 @@ public final class NghiepVuPhieu {
      * Trạng thái phiếu sau khi cập nhật hạng mục: xong hết thì Hoàn thành; còn việc và còn yêu cầu
      * phụ tùng chờ xuất thì vẫn Chờ phụ tùng; chưa kiểm tra xong thì Chờ kiểm tra; còn lại là Đang sửa.
      */
-    public static TrangThaiPhieu trangThaiTheoTienDo(int soHangMucChuaXong, boolean conChoPhuTung, boolean chuaKiemTraXong) {
+    public static TrangThaiPhieu trangThaiTheoTienDo(int soHangMucChuaXong, boolean conChoPhuTung, TrangThaiTienDo kiemTra) {
         if (soHangMucChuaXong == 0) {
             return TrangThaiPhieu.HOAN_THANH;
         }
         if (conChoPhuTung) {
             return TrangThaiPhieu.CHO_PHU_TUNG;
         }
-        return chuaKiemTraXong ? TrangThaiPhieu.CHO_KIEM_TRA : TrangThaiPhieu.DANG_SUA;
+        return trangThaiSauKiemTra(kiemTra);
+    }
+
+    static TrangThaiPhieu trangThaiSauKiemTra(TrangThaiTienDo kiemTra) {
+        return kiemTra == null || kiemTra == TrangThaiTienDo.HOAN_THANH ? TrangThaiPhieu.DANG_SUA : TrangThaiPhieu.CHO_KIEM_TRA;
     }
 
     /** Phiếu chỉ được đánh dấu hoàn thành khi có dịch vụ và mọi dịch vụ đã xong. */
@@ -264,22 +268,21 @@ public final class NghiepVuPhieu {
      */
     public static boolean capNhatHangMuc(String maPhieu, String maDichVu, TrangThaiTienDo moi, String tenDangNhap)
             throws SQLException {
-        List<ChiTietSuaChua_DichVu> dichVu = new ChiTietSuaChua_DichVu_Dao().findByPhieu(maPhieu);
-        int chuaXong = 0;
-        for (ChiTietSuaChua_DichVu d : dichVu) {
-            TrangThaiTienDo tt = d.getDichVu().getMaDichVu().equals(maDichVu) ? moi : d.getTrangThaiTienDo();
-            if (tt != TrangThaiTienDo.HOAN_THANH) {
-                chuaXong++;
+        return new TienDoSuaChua_Dao().capNhatTienDoHangMuc(maPhieu, maDichVu, moi, (phieu, conChoPhuTung) -> {
+            ChiTietSuaChua_DichVu dong = dongKiemTra(phieu);
+            TrangThaiTienDo kiemTra = dong == null ? null : dong.getTrangThaiTienDo();
+            if (trangThaiSauKiemTra(kiemTra) == TrangThaiPhieu.CHO_KIEM_TRA && !DichVu.MA_KIEM_TRA_TONG_QUAT.equalsIgnoreCase(maDichVu)
+                    && moi != TrangThaiTienDo.CHO_SUA) {
+                throw new IllegalArgumentException("Hoàn thành kiểm tra tổng quát trước khi sửa hạng mục khác.");
             }
-        }
-        PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(maPhieu);
-        phieu.setDanhSachDichVu(dichVu);
-        ChiTietSuaChua_DichVu kiemTra = dongKiemTra(phieu);
-        boolean chuaKiemTraXong = kiemTra != null && (DichVu.MA_KIEM_TRA_TONG_QUAT.equals(maDichVu) ? moi
-                : kiemTra.getTrangThaiTienDo()) != TrangThaiTienDo.HOAN_THANH;
-        TienDoSuaChua_Dao dao = new TienDoSuaChua_Dao();
-        TrangThaiPhieu trangThaiPhieu = trangThaiTheoTienDo(chuaXong, dao.coYeuCauPhuTungCho(maPhieu), chuaKiemTraXong);
-        return dao.capNhatTienDoHangMuc(maPhieu, maDichVu, moi, trangThaiPhieu, tenDangNhap);
+            int chuaXong = 0;
+            for (ChiTietSuaChua_DichVu hangMuc : phieu.getDanhSachDichVu()) {
+                if (hangMuc.getTrangThaiTienDo() != TrangThaiTienDo.HOAN_THANH) {
+                    chuaXong++;
+                }
+            }
+            return trangThaiTheoTienDo(chuaXong, conChoPhuTung, kiemTra);
+        }, tenDangNhap);
     }
 
     /**

@@ -10,6 +10,7 @@ import entity.VaiTro;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 
 /**
  * DAO phục vụ màn hình Trang chủ Kỹ thuật viên và Quản lý tiến độ sửa chữa (UC005).
@@ -95,11 +96,11 @@ public class TienDoSuaChua_Dao {
 
     public List<ChiTietSuaChua_DichVu> findDichVuByPhieu(String maPhieuTNSC, String maNVKyThuat) throws SQLException {
         try (Connection c = ConnectDB.getConnection()) {
-            return findDichVuByPhieu(c, new PhieuTiepNhanVaSuaChua(maPhieuTNSC), maNVKyThuat);
+            return findDichVuByPhieu(c, new PhieuTiepNhanVaSuaChua(maPhieuTNSC));
         }
     }
 
-    private List<ChiTietSuaChua_DichVu> findDichVuByPhieu(Connection c, PhieuTiepNhanVaSuaChua phieu, String maNVKyThuat) throws SQLException {
+    private List<ChiTietSuaChua_DichVu> findDichVuByPhieu(Connection c, PhieuTiepNhanVaSuaChua phieu) throws SQLException {
         String sql = "SELECT " + ChiTietSuaChua_DichVu_Dao.COT_DICH_VU + ChiTietSuaChua_DichVu_Dao.TU_DICH_VU
                 + "WHERE c.maPhieuTNSC = ? "
                 + "ORDER BY c.maDichVu ASC";
@@ -135,7 +136,7 @@ public class TienDoSuaChua_Dao {
      * Trả về false khi phiếu đã có hóa đơn hoặc đã hủy (màn hình có thể đang hiện dữ liệu cũ).
      */
     public boolean capNhatTienDoHangMuc(String maPhieuTNSC, String maDichVu, TrangThaiTienDo trangThaiHangMucMoi,
-            TrangThaiPhieu trangThaiPhieuMoi, String tenDangNhap) throws SQLException {
+            BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai, String tenDangNhap) throws SQLException {
         String sqlUpdateDV = "UPDATE d SET trangThaiTienDo = ? FROM ChiTietSuaChua_DichVu d "
                 + "JOIN PhieuTiepNhanVaSuaChua p ON p.maPhieuTNSC = d.maPhieuTNSC "
                 + "WHERE d.maPhieuTNSC = ? AND d.maDichVu = ? AND " + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED;
@@ -147,6 +148,10 @@ public class TienDoSuaChua_Dao {
             try (PreparedStatement psDV = c.prepareStatement(sqlUpdateDV);
                  PreparedStatement psPhieu = c.prepareStatement(sqlUpdatePhieu)) {
 
+                if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieuTNSC)) {
+                    c.rollback();
+                    return false;
+                }
                 psDV.setString(1, trangThaiHangMucMoi.getText());
                 psDV.setString(2, maPhieuTNSC);
                 psDV.setString(3, maDichVu);
@@ -156,6 +161,9 @@ public class TienDoSuaChua_Dao {
                     return false;
                 }
 
+                PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(maPhieuTNSC);
+                phieu.setDanhSachDichVu(findDichVuByPhieu(c, phieu));
+                TrangThaiPhieu trangThaiPhieuMoi = tinhTrangThai.apply(phieu, coYeuCauPhuTungCho(c, maPhieuTNSC));
                 psPhieu.setString(1, trangThaiPhieuMoi.getText());
                 psPhieu.setString(2, maPhieuTNSC);
                 psPhieu.executeUpdate();
@@ -166,7 +174,7 @@ public class TienDoSuaChua_Dao {
                 c.commit();
                 c.setAutoCommit(oldAuto);
                 return true;
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 c.rollback();
                 c.setAutoCommit(oldAuto);
                 throw ex;
@@ -176,8 +184,13 @@ public class TienDoSuaChua_Dao {
 
     /** Phiếu còn yêu cầu phụ tùng chờ thủ kho duyệt. */
     public boolean coYeuCauPhuTungCho(String maPhieuTNSC) throws SQLException {
-        try (Connection c = ConnectDB.getConnection();
-             PreparedStatement ps = c.prepareStatement(
+        try (Connection c = ConnectDB.getConnection()) {
+            return coYeuCauPhuTungCho(c, maPhieuTNSC);
+        }
+    }
+
+    private boolean coYeuCauPhuTungCho(Connection c, String maPhieuTNSC) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
                      "SELECT 1 FROM PhieuYeuCauXuatKho WHERE maPhieuTNSC = ? AND trangThai = N'Chờ xuất'")) {
             ps.setString(1, maPhieuTNSC);
             try (ResultSet rs = ps.executeQuery()) {

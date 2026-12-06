@@ -436,6 +436,8 @@ public class QLTienDoSuaChuaController {
                 }
                 taiLai(ct.getPhieu().getMaPhieuTNSC());
             }
+        } catch (IllegalArgumentException ex) {
+            hienLoiTrangThai(ex.getMessage());
         } catch (SQLException ex) {
             util.UIComponents.baoLoiCsdl(view, ex);
         }

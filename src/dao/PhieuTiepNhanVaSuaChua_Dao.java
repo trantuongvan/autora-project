@@ -88,6 +88,17 @@ public class PhieuTiepNhanVaSuaChua_Dao {
         return result;
     }
 
+    /** Tuần tự hóa các thay đổi hạng mục, yêu cầu kho và trạng thái trên cùng một phiếu. */
+    static boolean khoaDeCapNhat(Connection c, String maPhieu) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT maPhieuTNSC FROM PhieuTiepNhanVaSuaChua WITH (UPDLOCK, HOLDLOCK) WHERE maPhieuTNSC = ?")) {
+            ps.setString(1, maPhieu);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     public PhieuTiepNhanVaSuaChua findById(String ma) throws SQLException {
         String sql = SELECT_JOIN + "WHERE p.maPhieuTNSC = ?";
         try (Connection connection = ConnectDB.getConnection();
@@ -338,13 +349,17 @@ public class PhieuTiepNhanVaSuaChua_Dao {
                 + "WHERE p.maPhieuTNSC = ? AND p.trangThai = ? AND " + NOT_LOCKED
                 // Yêu cầu phụ tùng còn chờ thì phiếu ở lại Chờ phụ tùng, kể cả khi thủ kho vừa nhận yêu cầu mới.
                 + " AND NOT (p.trangThai = N'Chờ phụ tùng' AND EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
-                + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất'))";
+                + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất'))"
+                + " AND NOT (? = N'Đang sửa' AND EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu d "
+                + "WHERE d.maPhieuTNSC = p.maPhieuTNSC AND d.maDichVu = ? AND d.trangThaiTienDo <> N'Hoàn thành'))";
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, moi.getText());
                 statement.setString(2, ma);
                 statement.setString(3, cu.getText());
+                statement.setString(4, moi.getText());
+                statement.setString(5, DichVu.MA_KIEM_TRA_TONG_QUAT);
                 if (statement.executeUpdate() != 1) {
                     connection.rollback();
                     return false;

@@ -2,6 +2,9 @@ package dao;
 
 import connection.ConnectDB;
 import entity.ChiTietYeuCauXuatKho;
+import entity.DichVu;
+import entity.TrangThaiPhieu;
+import entity.TrangThaiTienDo;
 import entity.NhanVien;
 import entity.PhieuTiepNhanVaSuaChua;
 import entity.PhieuYeuCauXuatKho;
@@ -11,17 +14,31 @@ import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 public class PhieuYeuCauXuatKho_Dao {
-    /** Hết yêu cầu đang chờ thì phiếu trở lại "Đang sửa", hoặc "Chờ kiểm tra" nếu dòng kiểm tra tổng quát chưa xong.
-     *  Tham số là mã yêu cầu vừa được duyệt hoặc từ chối. */
-    private static final String TRA_PHIEU_VE_DANG_SUA = "UPDATE p SET trangThai = CASE WHEN EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu d "
-            + "WHERE d.maPhieuTNSC = p.maPhieuTNSC AND d.maDichVu = '" + entity.DichVu.MA_KIEM_TRA_TONG_QUAT + "' "
-            + "AND d.trangThaiTienDo <> N'Hoàn thành') THEN N'Chờ kiểm tra' ELSE N'Đang sửa' END "
-            + "FROM PhieuTiepNhanVaSuaChua p WHERE p.trangThai = N'Chờ phụ tùng' "
-            + "AND p.maPhieuTNSC = (SELECT maPhieuTNSC FROM PhieuYeuCauXuatKho WHERE maPhieuYC = ?) "
-            + "AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
-            + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất')";
+    /** Ghi trạng thái do tầng nghiệp vụ chọn khi yêu cầu cuối cùng của phiếu đã được xử lý. */
+    private void capNhatSauXuatKho(Connection c, String maPhieu, Function<TrangThaiTienDo, TrangThaiPhieu> trangThaiSauKiemTra)
+            throws SQLException {
+        String doc = "SELECT trangThaiTienDo FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = ? AND maDichVu = ?";
+        TrangThaiTienDo kiemTra;
+        try (PreparedStatement ps = c.prepareStatement(doc)) {
+            ps.setString(1, maPhieu);
+            ps.setString(2, DichVu.MA_KIEM_TRA_TONG_QUAT);
+            try (ResultSet rs = ps.executeQuery()) {
+                kiemTra = rs.next() ? TrangThaiTienDo.fromDb(rs.getString(1)) : null;
+            }
+        }
+        String ghi = "UPDATE p SET trangThai = ? FROM PhieuTiepNhanVaSuaChua p "
+                + "WHERE p.maPhieuTNSC = ? AND p.trangThai = N'Chờ phụ tùng' "
+                + "AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
+                + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất')";
+        try (PreparedStatement ps = c.prepareStatement(ghi)) {
+            ps.setString(1, trangThaiSauKiemTra.apply(kiemTra).getText());
+            ps.setString(2, maPhieu);
+            ps.executeUpdate();
+        }
+    }
 
     public String nextId() throws SQLException {
         String sql = "SELECT 'PYC' + RIGHT('00000' + CAST(COALESCE(MAX(TRY_CONVERT(INT, SUBSTRING(maPhieuYC, 4, 20))), 0) + 1 AS VARCHAR(20)), 5) "
@@ -210,6 +227,7 @@ public class PhieuYeuCauXuatKho_Dao {
                  PreparedStatement psCT = c.prepareStatement(sqlChiTiet);
                  PreparedStatement psUpdate = c.prepareStatement(sqlUpdatePTNSC)) {
 
+                PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, phieu.getPhieu().getMaPhieuTNSC());
                 psPhieu.setString(1, phieu.getMaPhieuYC());
                 psPhieu.setTimestamp(2, Timestamp.valueOf(phieu.getNgayYeuCau()));
                 if (phieu.getNgayXuat() != null) {
@@ -256,7 +274,7 @@ public class PhieuYeuCauXuatKho_Dao {
     }
 
     public boolean duyetXuatKho(String maPhieuYC, String maPhieuTNSC, String maNVThuKho,
-            List<ChiTietYeuCauXuatKho> chiTietList, String tenDangNhap) throws SQLException {
+            List<ChiTietYeuCauXuatKho> chiTietList, String tenDangNhap, Function<TrangThaiTienDo, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
         // Chặn ngay ở tầng DAO nếu phiếu sửa chữa đã có hóa đơn hợp lệ (khác 'Đã hủy')
         if (kiemTraTonTaiHoaDonHopLe(maPhieuTNSC)) {
             throw new SQLException("Phiếu sửa chữa " + maPhieuTNSC + " đã có hóa đơn còn hiệu lực. Vui lòng hủy hóa đơn trước khi duyệt xuất kho!");
@@ -268,18 +286,19 @@ public class PhieuYeuCauXuatKho_Dao {
                 + "ELSE INSERT INTO ChiTietSuaChua_PhuTung(maPhieuTNSC, maSKU, soLuongSuDung, giaBanThucTe) "
                 + "VALUES (?, ?, ?, ?)";
         String sqlUpdateYC = "UPDATE PhieuYeuCauXuatKho SET trangThai = N'Đã xuất', ngayXuat = GETDATE(), maNV_ThuKho = ? "
-                + "WHERE maPhieuYC = ? AND trangThai = N'Chờ xuất'";
+                + "WHERE maPhieuYC = ? AND maPhieuTNSC = ? AND trangThai = N'Chờ xuất'";
 
         try (Connection c = ConnectDB.getConnection()) {
             boolean oldAuto = c.getAutoCommit();
             c.setAutoCommit(false);
             try (PreparedStatement psCTPT = c.prepareStatement(sqlUpsertCTPT);
-                 PreparedStatement psYC = c.prepareStatement(sqlUpdateYC);
-                 PreparedStatement psPTNSC = c.prepareStatement(TRA_PHIEU_VE_DANG_SUA)) {
+                 PreparedStatement psYC = c.prepareStatement(sqlUpdateYC)) {
+                PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieuTNSC);
 
                 // Đổi trạng thái trước: yêu cầu đã xử lý dừng ở đây, không trừ kho lần nữa.
                 psYC.setString(1, maNVThuKho);
                 psYC.setString(2, maPhieuYC);
+                psYC.setString(3, maPhieuTNSC);
                 if (psYC.executeUpdate() != 1) {
                     throw new SQLException("Yêu cầu " + maPhieuYC + " không còn chờ xuất. Bấm Tải dữ liệu để xem lại.");
                 }
@@ -299,8 +318,7 @@ public class PhieuYeuCauXuatKho_Dao {
                     psCTPT.executeUpdate();
                 }
 
-                psPTNSC.setString(1, maPhieuYC);
-                psPTNSC.executeUpdate();
+                capNhatSauXuatKho(c, maPhieuTNSC, trangThaiSauKiemTra);
 
                 new NhatKy_Dao().ghi(c, tenDangNhap, "Duyệt xuất kho phụ tùng", maPhieuYC, null,
                         "Phiếu sửa chữa " + maPhieuTNSC);
@@ -317,21 +335,31 @@ public class PhieuYeuCauXuatKho_Dao {
     }
 
     /** Trả về false khi yêu cầu không còn chờ xuất. */
-    public boolean tuChoiYeuCau(String maPhieuYC, String maNVThuKho, String tenDangNhap) throws SQLException {
+    public boolean tuChoiYeuCau(String maPhieuYC, String maNVThuKho, String tenDangNhap,
+            Function<TrangThaiTienDo, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
         String sql = "UPDATE PhieuYeuCauXuatKho SET trangThai = N'Từ chối', maNV_ThuKho = ? "
                 + "WHERE maPhieuYC = ? AND trangThai = N'Chờ xuất'";
         try (Connection c = ConnectDB.getConnection()) {
             c.setAutoCommit(false);
             try (PreparedStatement ps = c.prepareStatement(sql);
-                 PreparedStatement psPhieu = c.prepareStatement(TRA_PHIEU_VE_DANG_SUA)) {
+                 PreparedStatement doc = c.prepareStatement("SELECT maPhieuTNSC FROM PhieuYeuCauXuatKho WHERE maPhieuYC = ?")) {
+                doc.setString(1, maPhieuYC);
+                String maPhieu;
+                try (ResultSet rs = doc.executeQuery()) {
+                    if (!rs.next()) {
+                        c.rollback();
+                        return false;
+                    }
+                    maPhieu = rs.getString(1);
+                }
+                PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieu);
                 ps.setString(1, maNVThuKho);
                 ps.setString(2, maPhieuYC);
                 if (ps.executeUpdate() != 1) {
                     c.rollback();
                     return false;
                 }
-                psPhieu.setString(1, maPhieuYC);
-                psPhieu.executeUpdate();
+                capNhatSauXuatKho(c, maPhieu, trangThaiSauKiemTra);
                 new NhatKy_Dao().ghi(c, tenDangNhap, "Từ chối yêu cầu xuất kho", maPhieuYC, null, null);
                 c.commit();
                 return true;

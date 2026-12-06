@@ -99,6 +99,10 @@ public class ChiTietSuaChua_DichVu_Dao {
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement them = connection.prepareStatement(sql)) {
+                if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(connection, maPhieu)) {
+                    connection.rollback();
+                    return false;
+                }
                 StringBuilder ma = new StringBuilder();
                 for (ChiTietSuaChua_DichVu d : dong) {
                     String maDichVu = d.getDichVu().getMaDichVu();
@@ -208,11 +212,12 @@ public class ChiTietSuaChua_DichVu_Dao {
     public boolean delete(String maPhieu, String maDichVu) throws SQLException {
         String sql = "DELETE c FROM ChiTietSuaChua_DichVu c "
                 + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? "
-                + "AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED;
+                + "AND c.maDichVu <> ? AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED;
         try (Connection connection = ConnectDB.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, maPhieu);
             statement.setString(2, maDichVu);
+            statement.setString(3, DichVu.MA_KIEM_TRA_TONG_QUAT);
             return statement.executeUpdate() == 1;
         }
     }

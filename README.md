@@ -138,6 +138,6 @@ Hệ thống được thiết kế phục vụ người dùng nội bộ của g
 
 ## ⚙️ Cấu hình kết nối CSDL
 
-1. Chạy `database/GaraAUTORA_Database.sql` để tạo CSDL và dữ liệu mẫu.
+1. Chạy `database/GaraAUTORA_Database.sql` để tạo CSDL và dữ liệu mẫu, gồm dịch vụ Kiểm tra tổng quát (`DV0000`). **Chạy lại script sẽ xóa toàn bộ CSDL `GaraAUTORA` và dữ liệu hiện có trước khi tạo lại.**
 2. Đổi mật khẩu trong `database/TaoLoginUngDung.sql` rồi chạy script này bằng tài khoản quản trị (chỉ cần một lần trên mỗi máy chủ). Ứng dụng dùng tài khoản `autora_app` chỉ có quyền đọc và ghi dữ liệu, không dùng `sa`.
 3. Sao chép `database.properties.example` thành `database.properties` ở thư mục gốc dự án và điền cùng mật khẩu đó. Tệp này không đưa lên git.

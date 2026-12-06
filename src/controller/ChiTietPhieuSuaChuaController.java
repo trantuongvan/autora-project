@@ -226,6 +226,10 @@ public class ChiTietPhieuSuaChuaController {
             return;
         }
         ChiTietSuaChua_DichVu dang = danhSach.get(view.getTblChiTiet().convertRowIndexToModel(dong));
+        if (DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dang.getDichVu().getMaDichVu())) {
+            view.hienLoi("Không thể xóa bước kiểm tra tổng quát của phiếu.");
+            return;
+        }
         if (dang.getTrangThaiTienDo() == TrangThaiTienDo.HOAN_THANH) {
             view.hienLoi("Không thể xóa dịch vụ đã hoàn thành.");
             return;
