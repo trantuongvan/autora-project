@@ -8,8 +8,6 @@ import gui.QLTienDoSuaChua;
 import gui.TrangChuKyThuatVien;
 
 import javax.swing.*;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -73,18 +71,8 @@ public class TrangChuKyThuatVienController {
             }
         });
 
-        // Tìm kiếm realtime
-        view.getTxtTimKiem().getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) {
-                locBangTheoTuKhoa();
-            }
-            @Override public void removeUpdate(DocumentEvent e) {
-                locBangTheoTuKhoa();
-            }
-            @Override public void changedUpdate(DocumentEvent e) {
-                locBangTheoTuKhoa();
-            }
-        });
+        // Tìm khi ngừng gõ, không truy vấn lại sau từng phím.
+        util.UIComponents.tuTaiLai(this::locBangTheoTuKhoa, view.getTxtTimKiem());
 
         // Làm mới dữ liệu
         view.getBtnLamMoi().addActionListener(e -> {
@@ -140,7 +128,13 @@ public class TrangChuKyThuatVienController {
             view.getLblSubHoanThanh().setText("Tính đến " + gioHienTai + " hôm nay");
             view.getLblCapNhatLuc().setText("Cập nhật lúc " + gioHienTai);
 
-            locBangTheoTuKhoa();
+            if (view.getTxtTimKiem().getText().isEmpty()) {
+                // Không có từ khóa thì bảng chính là danh sách vừa đọc: khỏi đọc lần hai.
+                danhSachTimDuoc = all;
+                doDuLieuLenBang();
+            } else {
+                locBangTheoTuKhoa();
+            }
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(view, "Lỗi tải dữ liệu trang chủ KTV: " + ex.getMessage(),
                     "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
