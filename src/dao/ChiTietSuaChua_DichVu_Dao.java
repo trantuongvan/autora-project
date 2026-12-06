@@ -5,6 +5,8 @@ import entity.ChiTietSuaChua_DichVu;
 import entity.DichVu;
 import entity.PhieuTiepNhanVaSuaChua;
 import entity.TrangThaiTienDo;
+import entity.TrangThaiPhieu;
+import java.util.function.BiFunction;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -55,7 +57,9 @@ public class ChiTietSuaChua_DichVu_Dao {
         return result;
     }
 
-    public boolean insert(ChiTietSuaChua_DichVu chiTiet) throws SQLException {
+    public boolean insert(ChiTietSuaChua_DichVu chiTiet,
+            BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai) throws SQLException {
+        String maPhieu = chiTiet.getPhieu().getMaPhieuTNSC();
         String sql = "INSERT INTO ChiTietSuaChua_DichVu "
                 + "(maPhieuTNSC, maDichVu, maNV_KyThuat, trangThaiTienDo, tienCongThucTe) "
                 + "SELECT ?, ?, ?, ?, ? "
@@ -66,7 +70,7 @@ public class ChiTietSuaChua_DichVu_Dao {
                 + "WHERE p.maPhieuTNSC = ? AND p.trangThai IN (N'Đã hủy', N'Hoàn thành'))";
         try (Connection connection = ConnectDB.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, chiTiet.getPhieu().getMaPhieuTNSC());
+            statement.setString(1, maPhieu);
             statement.setString(2, chiTiet.getDichVu().getMaDichVu());
             if (chiTiet.getKyThuatVien() == null) {
                 statement.setNull(3, Types.VARCHAR);
@@ -75,9 +79,9 @@ public class ChiTietSuaChua_DichVu_Dao {
             }
             statement.setString(4, chiTiet.getTrangThaiTienDo().getText());
             statement.setDouble(5, chiTiet.getTienCongThucTe());
-            statement.setString(6, chiTiet.getPhieu().getMaPhieuTNSC());
-            statement.setString(7, chiTiet.getPhieu().getMaPhieuTNSC());
-            return statement.executeUpdate() == 1;
+            statement.setString(6, maPhieu);
+            statement.setString(7, maPhieu);
+            return ghiVaTinhTrangThai(connection, statement, maPhieu, tinhTrangThai);
         }
     }
 
@@ -87,12 +91,13 @@ public class ChiTietSuaChua_DichVu_Dao {
      * hóa đơn, đã hủy hoặc hạng mục đã có.
      */
     public boolean themSauKiemTra(String maPhieu, List<ChiTietSuaChua_DichVu> dong, java.time.LocalDateTime duKienMoi,
-            String tenDangNhap) throws SQLException {
+            String maKtv, String tenDangNhap) throws SQLException {
         String sql = "INSERT INTO ChiTietSuaChua_DichVu "
                 + "(maPhieuTNSC, maDichVu, maNV_KyThuat, trangThaiTienDo, tienCongThucTe) "
                 + "SELECT ?, ?, ?, ?, ? "
                 + "WHERE EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? "
-                + "AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED + ") "
+                + "AND c.trangThaiTienDo = N'Đang sửa' AND (? = '' OR c.maNV_KyThuat IS NULL OR c.maNV_KyThuat = ?) "
+                + "AND " + NOT_LOCKED + ") "
                 + "AND NOT EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ?)";
         String sqlDuKien = "UPDATE PhieuTiepNhanVaSuaChua SET thoiGianDuKien = ? "
                 + "WHERE maPhieuTNSC = ? AND (thoiGianDuKien IS NULL OR thoiGianDuKien < ?)";
@@ -113,8 +118,10 @@ public class ChiTietSuaChua_DichVu_Dao {
                     them.setDouble(5, d.getTienCongThucTe());
                     them.setString(6, maPhieu);
                     them.setString(7, DichVu.MA_KIEM_TRA_TONG_QUAT);
-                    them.setString(8, maPhieu);
-                    them.setString(9, maDichVu);
+                    them.setString(8, maKtv);
+                    them.setString(9, maKtv);
+                    them.setString(10, maPhieu);
+                    them.setString(11, maDichVu);
                     if (them.executeUpdate() != 1) {
                         connection.rollback();
                         return false;
@@ -173,6 +180,10 @@ public class ChiTietSuaChua_DichVu_Dao {
             connection.setAutoCommit(false);
             try (PreparedStatement doc = connection.prepareStatement(sqlCu);
                     PreparedStatement ghi = connection.prepareStatement(sql)) {
+                if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(connection, maPhieu)) {
+                    connection.rollback();
+                    return false;
+                }
                 NhatKy_Dao nhatKy = new NhatKy_Dao();
                 for (ChiTietSuaChua_DichVu d : dong) {
                     doc.setString(1, maPhieu);
@@ -211,7 +222,8 @@ public class ChiTietSuaChua_DichVu_Dao {
         }
     }
 
-    public boolean delete(String maPhieu, String maDichVu) throws SQLException {
+    public boolean delete(String maPhieu, String maDichVu,
+            BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai) throws SQLException {
         String sql = "DELETE c FROM ChiTietSuaChua_DichVu c "
                 + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? "
                 + "AND c.maDichVu <> ? AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED;
@@ -220,7 +232,24 @@ public class ChiTietSuaChua_DichVu_Dao {
             statement.setString(1, maPhieu);
             statement.setString(2, maDichVu);
             statement.setString(3, DichVu.MA_KIEM_TRA_TONG_QUAT);
-            return statement.executeUpdate() == 1;
+            return ghiVaTinhTrangThai(connection, statement, maPhieu, tinhTrangThai);
         }
     }
+    private boolean ghiVaTinhTrangThai(Connection c, PreparedStatement statement, String maPhieu,
+            BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai) throws SQLException {
+        c.setAutoCommit(false);
+        try {
+            if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieu) || statement.executeUpdate() != 1) {
+                c.rollback();
+                return false;
+            }
+            TienDoSuaChua_Dao.luuTrangThaiTheoTienDo(c, maPhieu, tinhTrangThai);
+            c.commit();
+            return true;
+        } catch (SQLException | RuntimeException ex) {
+            c.rollback();
+            throw ex;
+        }
+    }
+
 }

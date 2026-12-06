@@ -16,11 +16,11 @@ public final class NghiepVuKho {
     public static boolean duyetXuatKho(String maYC, String maPhieu, String maThuKho,
             List<ChiTietYeuCauXuatKho> chiTiet, String tenDangNhap) throws SQLException {
         return new PhieuYeuCauXuatKho_Dao().duyetXuatKho(maYC, maPhieu, maThuKho, chiTiet, tenDangNhap,
-                NghiepVuPhieu::trangThaiSauKiemTra);
+                p -> NghiepVuPhieu.trangThaiTheoTienDo(p, false));
     }
 
     public static boolean tuChoiYeuCau(String maYC, String maThuKho, String tenDangNhap) throws SQLException {
-        return new PhieuYeuCauXuatKho_Dao().tuChoiYeuCau(maYC, maThuKho, tenDangNhap, NghiepVuPhieu::trangThaiSauKiemTra);
+        return new PhieuYeuCauXuatKho_Dao().tuChoiYeuCau(maYC, maThuKho, tenDangNhap, p -> NghiepVuPhieu.trangThaiTheoTienDo(p, false));
     }
 
     public static boolean duTon(PhuTung pt, int soLuong) {

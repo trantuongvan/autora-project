@@ -2,9 +2,7 @@ package dao;
 
 import connection.ConnectDB;
 import entity.ChiTietYeuCauXuatKho;
-import entity.DichVu;
 import entity.TrangThaiPhieu;
-import entity.TrangThaiTienDo;
 import entity.NhanVien;
 import entity.PhieuTiepNhanVaSuaChua;
 import entity.PhieuYeuCauXuatKho;
@@ -18,23 +16,16 @@ import java.util.function.Function;
 
 public class PhieuYeuCauXuatKho_Dao {
     /** Ghi trạng thái do tầng nghiệp vụ chọn khi yêu cầu cuối cùng của phiếu đã được xử lý. */
-    private void capNhatSauXuatKho(Connection c, String maPhieu, Function<TrangThaiTienDo, TrangThaiPhieu> trangThaiSauKiemTra)
+    private void capNhatSauXuatKho(Connection c, String maPhieu, Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra)
             throws SQLException {
-        String doc = "SELECT trangThaiTienDo FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = ? AND maDichVu = ?";
-        TrangThaiTienDo kiemTra;
-        try (PreparedStatement ps = c.prepareStatement(doc)) {
-            ps.setString(1, maPhieu);
-            ps.setString(2, DichVu.MA_KIEM_TRA_TONG_QUAT);
-            try (ResultSet rs = ps.executeQuery()) {
-                kiemTra = rs.next() ? TrangThaiTienDo.fromDb(rs.getString(1)) : null;
-            }
-        }
+        PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(maPhieu);
+        phieu.setDanhSachDichVu(TienDoSuaChua_Dao.findDichVuByPhieu(c, phieu));
         String ghi = "UPDATE p SET trangThai = ? FROM PhieuTiepNhanVaSuaChua p "
                 + "WHERE p.maPhieuTNSC = ? AND p.trangThai = N'Chờ phụ tùng' "
                 + "AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
                 + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất')";
         try (PreparedStatement ps = c.prepareStatement(ghi)) {
-            ps.setString(1, trangThaiSauKiemTra.apply(kiemTra).getText());
+            ps.setString(1, trangThaiSauKiemTra.apply(phieu).getText());
             ps.setString(2, maPhieu);
             ps.executeUpdate();
         }
@@ -274,7 +265,7 @@ public class PhieuYeuCauXuatKho_Dao {
     }
 
     public boolean duyetXuatKho(String maPhieuYC, String maPhieuTNSC, String maNVThuKho,
-            List<ChiTietYeuCauXuatKho> chiTietList, String tenDangNhap, Function<TrangThaiTienDo, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
+            List<ChiTietYeuCauXuatKho> chiTietList, String tenDangNhap, Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
         // Chặn ngay ở tầng DAO nếu phiếu sửa chữa đã có hóa đơn hợp lệ (khác 'Đã hủy')
         if (kiemTraTonTaiHoaDonHopLe(maPhieuTNSC)) {
             throw new SQLException("Phiếu sửa chữa " + maPhieuTNSC + " đã có hóa đơn còn hiệu lực. Vui lòng hủy hóa đơn trước khi duyệt xuất kho!");
@@ -336,7 +327,7 @@ public class PhieuYeuCauXuatKho_Dao {
 
     /** Trả về false khi yêu cầu không còn chờ xuất. */
     public boolean tuChoiYeuCau(String maPhieuYC, String maNVThuKho, String tenDangNhap,
-            Function<TrangThaiTienDo, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
+            Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
         String sql = "UPDATE PhieuYeuCauXuatKho SET trangThai = N'Từ chối', maNV_ThuKho = ? "
                 + "WHERE maPhieuYC = ? AND trangThai = N'Chờ xuất'";
         try (Connection c = ConnectDB.getConnection()) {

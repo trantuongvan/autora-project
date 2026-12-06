@@ -108,7 +108,7 @@ public class TienDoSuaChua_Dao {
         }
     }
 
-    private List<ChiTietSuaChua_DichVu> findDichVuByPhieu(Connection c, PhieuTiepNhanVaSuaChua phieu) throws SQLException {
+    static List<ChiTietSuaChua_DichVu> findDichVuByPhieu(Connection c, PhieuTiepNhanVaSuaChua phieu) throws SQLException {
         String sql = "SELECT " + ChiTietSuaChua_DichVu_Dao.COT_DICH_VU + ChiTietSuaChua_DichVu_Dao.TU_DICH_VU
                 + "WHERE c.maPhieuTNSC = ? "
                 + "ORDER BY c.maDichVu ASC";
@@ -144,17 +144,16 @@ public class TienDoSuaChua_Dao {
      * Trả về false khi phiếu đã có hóa đơn hoặc đã hủy (màn hình có thể đang hiện dữ liệu cũ).
      */
     public boolean capNhatTienDoHangMuc(String maPhieuTNSC, String maDichVu, TrangThaiTienDo trangThaiHangMucMoi,
-            BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai, String tenDangNhap) throws SQLException {
+            TrangThaiTienDo trangThaiHangMucCu, BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai, String tenDangNhap) throws SQLException {
         String sqlUpdateDV = "UPDATE d SET trangThaiTienDo = ? FROM ChiTietSuaChua_DichVu d "
                 + "JOIN PhieuTiepNhanVaSuaChua p ON p.maPhieuTNSC = d.maPhieuTNSC "
-                + "WHERE d.maPhieuTNSC = ? AND d.maDichVu = ? AND " + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED;
-        String sqlUpdatePhieu = "UPDATE PhieuTiepNhanVaSuaChua SET trangThai = ? WHERE maPhieuTNSC = ?";
+                + "WHERE d.maPhieuTNSC = ? AND d.maDichVu = ? AND " + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED
+                + (trangThaiHangMucCu == null ? "" : " AND d.trangThaiTienDo = ?");
 
         try (Connection c = ConnectDB.getConnection()) {
             boolean oldAuto = c.getAutoCommit();
             c.setAutoCommit(false);
-            try (PreparedStatement psDV = c.prepareStatement(sqlUpdateDV);
-                 PreparedStatement psPhieu = c.prepareStatement(sqlUpdatePhieu)) {
+            try (PreparedStatement psDV = c.prepareStatement(sqlUpdateDV)) {
 
                 if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieuTNSC)) {
                     c.rollback();
@@ -163,18 +162,16 @@ public class TienDoSuaChua_Dao {
                 psDV.setString(1, trangThaiHangMucMoi.getText());
                 psDV.setString(2, maPhieuTNSC);
                 psDV.setString(3, maDichVu);
+                if (trangThaiHangMucCu != null) {
+                    psDV.setString(4, trangThaiHangMucCu.getText());
+                }
                 if (psDV.executeUpdate() != 1) {
                     c.rollback();
                     c.setAutoCommit(oldAuto);
                     return false;
                 }
 
-                PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(maPhieuTNSC);
-                phieu.setDanhSachDichVu(findDichVuByPhieu(c, phieu));
-                TrangThaiPhieu trangThaiPhieuMoi = tinhTrangThai.apply(phieu, coYeuCauPhuTungCho(c, maPhieuTNSC));
-                psPhieu.setString(1, trangThaiPhieuMoi.getText());
-                psPhieu.setString(2, maPhieuTNSC);
-                psPhieu.executeUpdate();
+                TrangThaiPhieu trangThaiPhieuMoi = luuTrangThaiTheoTienDo(c, maPhieuTNSC, tinhTrangThai);
 
                 new NhatKy_Dao().ghi(c, tenDangNhap, "Cập nhật hạng mục sửa chữa", maPhieuTNSC, null,
                         maDichVu + ": " + trangThaiHangMucMoi + " (phiếu: " + trangThaiPhieuMoi + ")");
@@ -190,14 +187,21 @@ public class TienDoSuaChua_Dao {
         }
     }
 
-    /** Phiếu còn yêu cầu phụ tùng chờ thủ kho duyệt. */
-    public boolean coYeuCauPhuTungCho(String maPhieuTNSC) throws SQLException {
-        try (Connection c = ConnectDB.getConnection()) {
-            return coYeuCauPhuTungCho(c, maPhieuTNSC);
+    static TrangThaiPhieu luuTrangThaiTheoTienDo(Connection c, String maPhieu,
+            BiFunction<PhieuTiepNhanVaSuaChua, Boolean, TrangThaiPhieu> tinhTrangThai) throws SQLException {
+        PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(maPhieu);
+        phieu.setDanhSachDichVu(findDichVuByPhieu(c, phieu));
+        TrangThaiPhieu trangThai = tinhTrangThai.apply(phieu, coYeuCauPhuTungCho(c, maPhieu));
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE PhieuTiepNhanVaSuaChua SET trangThai = ? WHERE maPhieuTNSC = ?")) {
+            ps.setString(1, trangThai.getText());
+            ps.setString(2, maPhieu);
+            ps.executeUpdate();
         }
+        return trangThai;
     }
 
-    private boolean coYeuCauPhuTungCho(Connection c, String maPhieuTNSC) throws SQLException {
+    private static boolean coYeuCauPhuTungCho(Connection c, String maPhieuTNSC) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                      "SELECT 1 FROM PhieuYeuCauXuatKho WHERE maPhieuTNSC = ? AND trangThai = N'Chờ xuất'")) {
             ps.setString(1, maPhieuTNSC);

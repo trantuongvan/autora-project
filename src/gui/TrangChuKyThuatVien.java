@@ -101,7 +101,7 @@ public class TrangChuKyThuatVien extends JPanel {
         root.them(pnlHeader, 0);
 
         JPanel pnlCards = UIComponents.trong(new GridLayout(1, 4, 18, 0));
-        pnlCards.add(taoTheKPI("Chờ sửa", lblSoChoSua, new JLabel("Phiếu chưa bắt đầu"),
+        pnlCards.add(taoTheKPI("Kiểm tra / chờ sửa", lblSoChoSua, new JLabel("Phiếu trước giai đoạn sửa chữa"),
                 Color.decode("#E54837"), UIComponents.Loai.CLIPBOARD));
         pnlCards.add(taoTheKPI("Đang sửa", lblSoDangSua, new JLabel("Đang thực hiện sửa chữa"),
                 Color.decode("#2185D5"), UIComponents.Loai.WRENCH));
@@ -410,7 +410,7 @@ public class TrangChuKyThuatVien extends JPanel {
     private Color mauTrangThai(String s) {
         if (s == null) return UIConstants.TEXT_MUTED;
         if (s.startsWith(TrangThaiPhieu.HOAN_THANH.getText())) return UIConstants.STATUS_SUCCESS;
-        if (s.startsWith(TrangThaiPhieu.DANG_SUA.getText())) return UIConstants.PRIMARY;
+        if (s.startsWith(TrangThaiPhieu.DANG_SUA.getText()) || s.equals("Đang kiểm tra")) return UIConstants.PRIMARY;
         if (s.startsWith(TrangThaiPhieu.CHO_PHU_TUNG.getText())) return UIConstants.STATUS_WARNING;
         if (s.startsWith("Chờ sửa") || s.startsWith(TrangThaiPhieu.CHO_KIEM_TRA.getText())) return UIConstants.STATUS_DANGER;
         return UIConstants.TEXT_MUTED;

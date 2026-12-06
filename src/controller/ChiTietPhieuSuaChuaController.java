@@ -11,7 +11,6 @@ import entity.NhanVien;
 import util.PhanCongTuDong;
 import util.PhienDangNhap;
 import entity.PhieuTiepNhanVaSuaChua;
-import entity.TrangThaiPhieu;
 import entity.TrangThaiTienDo;
 import entity.VaiTro;
 import gui.ChiTietPhieuSuaChua;
@@ -59,7 +58,6 @@ public class ChiTietPhieuSuaChuaController {
         view.getBtnXoaDichVu().addActionListener(e -> xoaDong());
         view.getBtnTuDongPhanCong().addActionListener(e -> tuDongPhanCong());
         view.getBtnLuuPhanCong().addActionListener(e -> luuPhanCong());
-        view.getBtnCapNhatTienDo().addActionListener(e -> capNhatTienDo());
         view.getBtnHuyPhieu().addActionListener(e -> huyPhieu());
         view.getBtnInPhieu().addActionListener(e -> inPhieu());
         view.getBtnQuayVe().addActionListener(e -> dieuHuong.moDanhSach());
@@ -92,17 +90,13 @@ public class ChiTietPhieuSuaChuaController {
             view.getTxtSoKm().setText(dinhDangTien.format(phieu.getSoKm()) + " km");
             view.getTxtPhuTungDuKien().setText(phieu.getPhuTungDuKien());
             view.getTxtGhiChuKyThuat().setText(phieu.getGhiChuKyThuat());
-            if (phieu.getTrangThai() == TrangThaiPhieu.DA_HUY
-                    && ((DefaultComboBoxModel<TrangThaiPhieu>) view.getCboTrangThai().getModel())
-                            .getIndexOf(TrangThaiPhieu.DA_HUY) < 0) {
-                view.getCboTrangThai().addItem(TrangThaiPhieu.DA_HUY);
-            }
-            view.getCboTrangThai().setSelectedItem(phieu.getTrangThai());
             view.getCboKtvPhuTrach().getModel().setSelectedItem(thoHienThi(phieu.getNhanVienPhuTrach()));
             dao.PhieuYeuCauXuatKho_Dao yeuCauDao = new dao.PhieuYeuCauXuatKho_Dao();
             view.getThanhTienTrinh().setHienTai(NghiepVuPhieu.buocTienTrinh(
                     yeuCauDao.kiemTraTonTaiHoaDonHopLe(maPhieu), yeuCauDao.coYeuCauXuatKho(maPhieu)));
             hienDanhSach();
+            phieu.setDanhSachDichVu(danhSach);
+            view.hienTrangThaiPhieu(NghiepVuPhieu.trangThaiHienThiKTV(phieu));
             view.setKhoa(phieuDao.isKhoa(maPhieu));
         } catch (SQLException ex) {
             hienLoiDuLieu(ex);
@@ -166,7 +160,7 @@ public class ChiTietPhieuSuaChuaController {
         moi.setDichVu(dv);
         moi.setTrangThaiTienDo(TrangThaiTienDo.CHO_SUA);
         moi.setTienCongThucTe(dv.getTienCong());
-        ghiGiuThayDoi(() -> chiTietDao.insert(moi));
+        ghiGiuThayDoi(() -> chiTietDao.insert(moi, NghiepVuPhieu::trangThaiTheoTienDo));
         for (int i = 0; i < danhSach.size(); i++) {
             if (danhSach.get(i).getDichVu().equals(dv)) {
                 tuChonTho(Collections.singletonList(i), false);
@@ -230,7 +224,7 @@ public class ChiTietPhieuSuaChuaController {
             view.hienLoi("Không thể xóa dịch vụ đã hoàn thành.");
             return;
         }
-        ghiGiuThayDoi(() -> chiTietDao.delete(maPhieu, dang.getDichVu().getMaDichVu()));
+        ghiGiuThayDoi(() -> chiTietDao.delete(maPhieu, dang.getDichVu().getMaDichVu(), NghiepVuPhieu::trangThaiTheoTienDo));
     }
 
     /** Thêm/xóa dòng tải lại bảng từ CSDL; giữ lại thợ, tiền công, KTV phụ trách và ghi chú chưa lưu của các dòng khác. */
@@ -278,29 +272,6 @@ public class ChiTietPhieuSuaChuaController {
             }
             return true;
         });
-    }
-
-    private void capNhatTienDo() {
-        TrangThaiPhieu trangThai = (TrangThaiPhieu) view.getCboTrangThai().getSelectedItem();
-        TrangThaiPhieu hienTai = phieu.getTrangThai();
-        if (trangThai == hienTai) {
-            view.hienLoi(null);
-            return;
-        }
-        if (!NghiepVuPhieu.coTheChuyenSang(hienTai, trangThai)) {
-            view.hienLoi("Không thể chuyển trạng thái từ " + hienTai + " sang " + trangThai + ".");
-            return;
-        }
-        phieu.setDanhSachDichVu(danhSach);
-        if (trangThai == TrangThaiPhieu.HOAN_THANH && !NghiepVuPhieu.coTheHoanThanh(phieu)) {
-            view.hienLoi("Chỉ hoàn thành được phiếu khi mọi dịch vụ đã hoàn thành.");
-            return;
-        }
-        if (NghiepVuPhieu.canKiemTraTruoc(phieu, trangThai)) {
-            view.hienLoi("Hoàn thành dịch vụ \"Kiểm tra tổng quát\" trước khi chuyển phiếu sang Đang sửa.");
-            return;
-        }
-        ghi(() -> NghiepVuPhieu.doiTrangThai(maPhieu, hienTai, trangThai, PhienDangNhap.getHienTai().getTenDangNhap()));
     }
 
     private void huyPhieu() {
