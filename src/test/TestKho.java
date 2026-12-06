@@ -76,6 +76,7 @@ public class TestKho {
         kiemTraBanGiao();
         kiemTraThemDichVuPhieuXong();
         kiemTraSuaPhuTung();
+        kiemTraDinhDangSKU();
         kiemTraYeuCauPhieuDaKhoa();
         kiemTraThuCongNo();
         kiemTraDoiChuXe();
@@ -730,6 +731,17 @@ public class TestKho {
             }
         }
         return -1;
+    }
+
+    private static void kiemTraDinhDangSKU() {
+        kiem("SKU: SKU-OIL01 hợp lệ", PhuTung.dungDinhDangSKU("SKU-OIL01"));
+        kiem("SKU: 26 ký tự sau SKU- hợp lệ", PhuTung.dungDinhDangSKU("SKU-" + "A".repeat(26)));
+        kiem("SKU: 27 ký tự sau SKU- bị từ chối", !PhuTung.dungDinhDangSKU("SKU-" + "A".repeat(27)));
+        kiem("SKU: chỉ có SKU- bị từ chối", !PhuTung.dungDinhDangSKU("SKU-"));
+        kiem("SKU: thiếu tiền tố bị từ chối", !PhuTung.dungDinhDangSKU("OIL01"));
+        kiem("SKU: SKU_ cũ bị từ chối khi tạo mới", !PhuTung.dungDinhDangSKU("SKU_OIL01"));
+        kiem("SKU: khoảng trắng hoặc dấu bị từ chối", !PhuTung.dungDinhDangSKU("SKU-DẦU 01"));
+        kiem("SKU: mã cũ vẫn đọc được", new PhuTung("SKU_OIL01").getMaSKU().equals("SKU_OIL01"));
     }
 
     private static void kiem(String ten, boolean dat) {

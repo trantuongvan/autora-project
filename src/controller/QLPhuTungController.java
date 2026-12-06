@@ -273,6 +273,12 @@ public class QLPhuTungController {
             QLPhuTung.showWrappedError(view.getLblLoiMaSKU(), "Mã SKU không được để trống", 360);
             return false;
         }
+        if (!PhuTung.dungDinhDangSKU(ma)) {
+            UIComponents.setError(view.getTxtMaSKU(), true);
+            QLPhuTung.showWrappedError(view.getLblLoiMaSKU(),
+                    "Mã SKU phải bắt đầu bằng SKU- và có tối đa 26 ký tự phía sau (chữ không dấu, số, - hoặc _)", 360);
+            return false;
+        }
         try {
             if (phuTungDao.existsMaSKU(ma)) {
                 UIComponents.setError(view.getTxtMaSKU(), true);

@@ -30,6 +30,11 @@ public class PhuTung {
         setNguongCanhBao(nguongCanhBao);
     }
 
+    /** Mã SKU mới: "SKU-" rồi 1 đến 26 ký tự chữ không dấu, số, '-' hoặc '_' (vừa cột VARCHAR(30)). */
+    public static boolean dungDinhDangSKU(String ma) {
+        return ma != null && ma.matches("SKU-[A-Za-z0-9_-]{1,26}");
+    }
+
     public String getMaSKU() {
         return maSKU;
     }
