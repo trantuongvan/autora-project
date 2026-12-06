@@ -40,6 +40,7 @@ public class QLTienDoSuaChuaController {
     private NhanVien kyThuatVienHienTai;
     private String tabTrangThaiDangChon = "Chưa xong";
     private List<PhieuTiepNhanVaSuaChua> danhSachPhieu = new ArrayList<>();
+    private final List<ChiTietSuaChua_DichVu> hangMucSuaHienThi = new ArrayList<>();
     private PhieuTiepNhanVaSuaChua phieuDangChon;
     private boolean daTai;
 
@@ -109,26 +110,22 @@ public class QLTienDoSuaChuaController {
             });
         }
 
-        // 3. Khi đổi lựa chọn trong ComboBox trạng thái mới -> ẩn hộp báo lỗi cũ
-        view.getCboTrangThaiMoi().addActionListener(e -> view.getPnlHopLoiTrangThai().setVisible(false));
-
         // 4. Click đúp vào dòng hạng mục dịch vụ để đổi nhanh trạng thái hạng mục
         view.getTblHangMuc().addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && phieuDangChon != null) {
-                    int row = view.getTblHangMuc().getSelectedRow();
-                    if (row >= 0 && row < phieuDangChon.getDanhSachDichVu().size()) {
-                        xuLyDoiTrangThaiHangMuc(phieuDangChon.getDanhSachDichVu().get(row));
-                    }
+                    capNhatHangMucDangChon();
                 }
             }
         });
 
-        // 5. Nút "Cập nhật trạng thái"
-        view.getBtnCapNhatTrangThai().addActionListener(e -> xuLyCapNhatTrangThaiPhieu());
 
-        // 5b. Nút "+ Thêm hạng mục": KTV kiểm tra xe thêm việc cần sửa
+        // Thao tác kiểm tra xe và cập nhật tiến độ từng hạng mục.
+        view.getBtnCapNhatHangMuc().addActionListener(e -> capNhatHangMucDangChon());
+        view.getTblHangMuc().getSelectionModel().addListSelectionListener(e ->
+                view.getBtnCapNhatHangMuc().setEnabled(view.getTblHangMuc().getSelectedRow() >= 0));
+        view.getBtnKiemTra().addActionListener(e -> capNhatBuocKiemTra());
         view.getBtnThemHangMuc().addActionListener(e -> themHangMucSauKiemTra());
 
         // 6. Nút "Yêu cầu phụ tùng" -> Chuyển sang màn hình Lập phiếu yêu cầu phụ tùng
@@ -182,6 +179,10 @@ public class QLTienDoSuaChuaController {
     }
 
     public void loadDanhSachPhieu(String maPhieuCanChon) {
+        loadDanhSachPhieu(maPhieuCanChon, false);
+    }
+
+    private void loadDanhSachPhieu(String maPhieuCanChon, boolean giuPhieuSauKhiLuu) {
         daTai = true;
         try {
             String kw = view.getTxtTimPhieu().getText();
@@ -195,6 +196,11 @@ public class QLTienDoSuaChuaController {
                         break;
                     }
                 }
+            }
+            if (chon == null && giuPhieuSauKhiLuu && !"Tất cả".equals(tabTrangThaiDangChon)) {
+                chonTabTatCa();
+                loadDanhSachPhieu(maPhieuCanChon);
+                return;
             }
             if (chon == null && !danhSachPhieu.isEmpty()) {
                 chon = danhSachPhieu.get(0);
@@ -238,13 +244,16 @@ public class QLTienDoSuaChuaController {
     }
 
     private void hienThiChiTietPhieu(PhieuTiepNhanVaSuaChua p) {
+        hangMucSuaHienThi.clear();
         view.getModelHangMuc().setRowCount(0);
+        view.getBtnCapNhatHangMuc().setVisible(false);
         view.getPnlHopLoiTrangThai().setVisible(false);
 
         if (p == null) {
             view.getLblMaPhieuChiTiet().setText("Chưa chọn phiếu");
             view.getBadgeTrangThaiPhieu().set("Trống", UIConstants.TEXT_MUTED);
             view.getThanhTienDo().setPercent(0);
+            view.hienTienDoSua("");
             view.getLblValBienSo().setText("---");
             view.getLblValXe().setText("---");
             view.getLblValKhachHang().setText("---");
@@ -253,9 +262,9 @@ public class QLTienDoSuaChuaController {
             view.getLblValSoKm().setText("---");
             view.getLblValNhienLieu().setText("---");
             view.getLblValYeuCau().setText("---");
-            view.getBtnCapNhatTrangThai().setEnabled(false);
             view.getBtnMoYeuCauPhuTung().setEnabled(false);
-            view.getBtnThemHangMuc().setVisible(false);
+            view.hienBuocKiemTra(null, "", "", false, false);
+            view.hienHangMucSua(false);
             return;
         }
 
@@ -263,9 +272,12 @@ public class QLTienDoSuaChuaController {
 
         String tt = NghiepVuPhieu.trangThaiHienThiKTV(p);
         int pct = NghiepVuPhieu.phanTramTienDo(p);
-        String badgeText = p.getTrangThai() == TrangThaiPhieu.DANG_SUA ? (tt + " • " + pct + "%") : tt;
+        String badgeText = NghiepVuPhieu.giaiDoanHienThi(p) == TrangThaiPhieu.DANG_SUA ? (tt + " • " + pct + "%") : tt;
         view.getBadgeTrangThaiPhieu().set(badgeText, view.mauTrangThai(tt));
         view.getThanhTienDo().setPercent(pct);
+        int tongSua = NghiepVuPhieu.soHangMucSua(p, false);
+        view.hienTienDoSua(tongSua == 0 ? "Chưa có hạng mục sửa chữa"
+                : NghiepVuPhieu.soHangMucSua(p, true) + "/" + tongSua + " hạng mục sửa đã hoàn thành");
 
         view.getLblValBienSo().setText(p.getXe().getBienSo());
         view.getLblValXe().setText(p.getThongTinXeNgan());
@@ -276,38 +288,103 @@ public class QLTienDoSuaChuaController {
         view.getLblValNhienLieu().setText(Math.round(p.getMucNhienLieu()) + "%");
         view.getLblValYeuCau().setText(p.getYeuCauBanDau().isEmpty() ? "Kiểm tra tổng quát" : p.getYeuCauBanDau());
 
+        ChiTietSuaChua_DichVu kiemTra = NghiepVuPhieu.dongKiemTra(p);
+        String maKtv = PhienDangNhap.maKyThuatVienDeLoc();
         for (ChiTietSuaChua_DichVu ct : p.getDanhSachDichVu()) {
+            if (ct == kiemTra) {
+                continue;
+            }
+            hangMucSuaHienThi.add(ct);
             view.getModelHangMuc().addRow(new Object[]{
                     ct.getDichVu().getTenDichVu(),
+                    tenKtvDuocGiao(ct.getKyThuatVien(), maKtv),
                     ct.getTrangThaiTienDo(),
                     ct.getTrangThaiTienDo()
             });
         }
 
-        // Hộp chọn chỉ có "Chờ sửa" cho phiếu chưa bắt đầu, kể cả khi đang chờ kiểm tra.
-        view.getCboTrangThaiMoi().setSelectedItem("Trạng thái mới: "
-                + (p.getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA ? "Chờ sửa" : tt));
+        view.hienHangMucSua(!hangMucSuaHienThi.isEmpty());
 
-        boolean daThanhToan = false;
+        boolean daThanhToan = true;
         try {
             daThanhToan = tienDoDao.isPhieuDaThanhToan(p.getMaPhieuTNSC());
         } catch (SQLException ex) {
             util.UIComponents.baoLoiCsdl(view, ex);
         }
-        view.getBtnCapNhatTrangThai().setEnabled(!daThanhToan);
         view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH);
-        view.getBtnThemHangMuc().setVisible(!daThanhToan && NghiepVuPhieu.dangChoKiemTra(p)
-                && NghiepVuPhieu.duocDoiHangMuc(NghiepVuPhieu.dongKiemTra(p), PhienDangNhap.maKyThuatVienDeLoc()));
+        hienBuocKiemTra(p, kiemTra, daThanhToan);
+        view.getBtnCapNhatHangMuc().setVisible(!daThanhToan && !hangMucSuaHienThi.isEmpty()
+                && !NghiepVuPhieu.dangChoKiemTra(p));
+        view.getBtnCapNhatHangMuc().setEnabled(false);
+    }
+
+    private void hienBuocKiemTra(PhieuTiepNhanVaSuaChua p, ChiTietSuaChua_DichVu kiemTra, boolean khoa) {
+        if (kiemTra == null) {
+            view.hienBuocKiemTra(null, "", "", false, false);
+            return;
+        }
+        TrangThaiTienDo tienDo = kiemTra.getTrangThaiTienDo();
+        boolean duocSua = NghiepVuPhieu.duocDoiHangMuc(kiemTra, PhienDangNhap.maKyThuatVienDeLoc());
+        boolean dangKiemTra = tienDo == TrangThaiTienDo.DANG_SUA;
+        String huongDan;
+        if (tienDo == TrangThaiTienDo.HOAN_THANH) {
+            huongDan = "Kỹ thuật viên đã hoàn tất kiểm tra xe.";
+        } else if (khoa) {
+            huongDan = "Phiếu đang ở chế độ chỉ xem.";
+        } else if (!duocSua) {
+            huongDan = "Chỉ kỹ thuật viên được giao kiểm tra xe mới cập nhật được bước này.";
+        } else if (dangKiemTra) {
+            huongDan = "Thêm các hạng mục cần sửa trước khi kết thúc kiểm tra.";
+        } else {
+            huongDan = "Bấm Bắt đầu kiểm tra để ghi nhận các hạng mục cần sửa.";
+        }
+        String nguoiKiemTra = tenKtvDuocGiao(kiemTra.getKyThuatVien(), PhienDangNhap.maKyThuatVienDeLoc());
+        view.hienBuocKiemTra(NghiepVuPhieu.nhanKiemTra(tienDo), nguoiKiemTra, huongDan,
+                !khoa && duocSua && NghiepVuPhieu.dangChoKiemTra(p), dangKiemTra);
+    }
+
+    private void capNhatBuocKiemTra() {
+        if (phieuDangChon == null) return;
+        PhieuTiepNhanVaSuaChua phieuKiemTra = phieuDangChon;
+        ChiTietSuaChua_DichVu kiemTra = NghiepVuPhieu.dongKiemTra(phieuKiemTra);
+        if (kiemTra == null) return;
+        TrangThaiTienDo cu = kiemTra.getTrangThaiTienDo();
+        if (cu == TrangThaiTienDo.DANG_SUA && hangMucSuaHienThi.isEmpty()
+                && JOptionPane.showConfirmDialog(view, "Xác nhận xe không cần sửa sau khi kiểm tra?",
+                        "Kết thúc kiểm tra", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        String ma = phieuKiemTra.getMaPhieuTNSC();
+        try {
+            boolean daLuu = NghiepVuPhieu.capNhatKiemTra(ma, cu, PhienDangNhap.maKyThuatVienDeLoc(),
+                    PhienDangNhap.getHienTai().getTenDangNhap());
+            loadDanhSachPhieu(ma, daLuu);
+            if (!daLuu) {
+                hienLoiTrangThai("Bước kiểm tra vừa thay đổi hoặc phiếu đã khóa. Dữ liệu đã được tải lại.");
+            }
+        } catch (IllegalArgumentException ex) {
+            hienLoiTrangThai(ex.getMessage());
+        } catch (SQLException ex) {
+            util.UIComponents.baoLoiCsdl(view, ex);
+        }
+    }
+
+    private String tenKtvDuocGiao(NhanVien kyThuatVien, String maKtvHienTai) {
+        if (kyThuatVien == null) {
+            return "Chưa phân công";
+        }
+        return kyThuatVien.getHoTen() + (kyThuatVien.getMaNV().equals(maKtvHienTai) ? " (Bạn)" : "");
     }
 
     /** Chọn các dịch vụ cần sửa tìm thấy khi kiểm tra xe; hệ thống tự giao thợ như lúc tiếp nhận. */
     private void themHangMucSauKiemTra() {
         if (phieuDangChon == null) return;
+        PhieuTiepNhanVaSuaChua phieuKiemTra = phieuDangChon;
         try {
             DefaultListModel<DichVu> model = new DefaultListModel<>();
             for (DichVu dv : new dao.DichVu_Dao().findAll()) {
                 boolean daCo = DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dv.getMaDichVu());
-                for (ChiTietSuaChua_DichVu d : phieuDangChon.getDanhSachDichVu()) {
+                for (ChiTietSuaChua_DichVu d : phieuKiemTra.getDanhSachDichVu()) {
                     daCo |= d.getDichVu().equals(dv);
                 }
                 if (!daCo) {
@@ -323,68 +400,25 @@ public class QLTienDoSuaChuaController {
             lst.setFont(UIConstants.FONT_BODY);
             lst.setVisibleRowCount(Math.min(8, model.size()));
             JPanel noiDung = UIComponents.trong(new BorderLayout(0, 8));
-            noiDung.add(new JLabel("Chọn việc cần sửa cho xe " + phieuDangChon.getXe().getBienSo()
+            noiDung.add(new JLabel("Chọn việc cần sửa cho xe " + phieuKiemTra.getXe().getBienSo()
                     + " (giữ Ctrl để chọn nhiều):"), BorderLayout.NORTH);
             noiDung.add(new JScrollPane(lst), BorderLayout.CENTER);
-            if (JOptionPane.showConfirmDialog(view, noiDung, "Thêm hạng mục sau kiểm tra", JOptionPane.OK_CANCEL_OPTION,
+            if (JOptionPane.showConfirmDialog(view, noiDung, "Thêm hạng mục sửa", JOptionPane.OK_CANCEL_OPTION,
                     JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION || lst.isSelectionEmpty()) {
                 return;
             }
-            String moTa = NghiepVuPhieu.themHangMucSauKiemTra(phieuDangChon, lst.getSelectedValuesList(),
+            String moTa = NghiepVuPhieu.themHangMucSauKiemTra(phieuKiemTra, lst.getSelectedValuesList(),
                     PhienDangNhap.maKyThuatVienDeLoc(), PhienDangNhap.getHienTai().getTenDangNhap()).moTa();
-            JOptionPane.showMessageDialog(view, "Đã thêm hạng mục vào phiếu " + phieuDangChon.getMaPhieuTNSC() + "."
+            JOptionPane.showMessageDialog(view, "Đã thêm hạng mục vào phiếu " + phieuKiemTra.getMaPhieuTNSC() + "."
                     + (moTa == null ? "" : "\n" + moTa)
-                    + "\nĐánh dấu \"Kiểm tra tổng quát\" hoàn thành khi đã kiểm tra xong.",
+                    + "\nBấm Kết thúc kiểm tra khi đã ghi nhận đủ hạng mục.",
                     "Thành công", JOptionPane.INFORMATION_MESSAGE);
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(view, ex.getMessage(), "Cảnh báo", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException ex) {
             util.UIComponents.baoLoiCsdl(view, ex);
         }
-        taiLai(phieuDangChon.getMaPhieuTNSC());
-    }
-
-    private void xuLyCapNhatTrangThaiPhieu() {
-        if (phieuDangChon == null) return;
-
-        String rawSelected = (String) view.getCboTrangThaiMoi().getSelectedItem();
-        if (rawSelected == null) return;
-        String nhanMoi = rawSelected.replace("Trạng thái mới:", "").trim();
-        TrangThaiPhieu moi = TrangThaiPhieu.tuNhan(nhanMoi);
-        TrangThaiPhieu cu = phieuDangChon.getTrangThai();
-        view.getPnlHopLoiTrangThai().setVisible(false);
-        if (moi == cu) return;
-
-        if (!NghiepVuPhieu.coTheChuyenSang(cu, moi)) {
-            hienLoiTrangThai("Trạng thái không hợp lệ: không thể chuyển từ '" + NghiepVuPhieu.trangThaiHienThiKTV(phieuDangChon)
-                    + "' sang '" + nhanMoi + "'. Vui lòng chọn lại.");
-            return;
-        }
-        if (moi == TrangThaiPhieu.HOAN_THANH && !NghiepVuPhieu.coTheHoanThanh(phieuDangChon)) {
-            hienLoiTrangThai("Chỉ hoàn thành được phiếu khi mọi hạng mục đã hoàn thành.");
-            return;
-        }
-        if (NghiepVuPhieu.canKiemTraTruoc(phieuDangChon, moi)) {
-            hienLoiTrangThai("Hoàn thành hạng mục \"Kiểm tra tổng quát\" trước khi bắt đầu sửa.");
-            return;
-        }
-        String ma = phieuDangChon.getMaPhieuTNSC();
-        try {
-            if (NghiepVuPhieu.doiTrangThai(ma, cu, moi, PhienDangNhap.getHienTai().getTenDangNhap())) {
-                JOptionPane.showMessageDialog(view, "Đã cập nhật trạng thái phiếu " + ma + " sang '" + nhanMoi + "'.",
-                        "Thành công", JOptionPane.INFORMATION_MESSAGE);
-            } else {
-                JOptionPane.showMessageDialog(view, "Không cập nhật được phiếu " + ma
-                        + ": phiếu đã có hóa đơn, đã hủy hoặc đã đổi trạng thái.",
-                        "Cảnh báo", JOptionPane.WARNING_MESSAGE);
-            }
-            taiLai(ma);
-        } catch (IllegalArgumentException ex) {
-            hienLoiTrangThai(ex.getMessage());
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(view, "Lỗi cập nhật trạng thái: " + ex.getMessage(),
-                    "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
-        }
+        taiLai(phieuKiemTra.getMaPhieuTNSC());
     }
 
     private void hienLoiTrangThai(String thongBao) {
@@ -393,7 +427,18 @@ public class QLTienDoSuaChuaController {
         view.revalidate();
     }
 
+    private void capNhatHangMucDangChon() {
+        int row = view.getTblHangMuc().getSelectedRow();
+        if (row >= 0) {
+            xuLyDoiTrangThaiHangMuc(hangMucSuaHienThi.get(view.getTblHangMuc().convertRowIndexToModel(row)));
+        }
+    }
+
     private void xuLyDoiTrangThaiHangMuc(ChiTietSuaChua_DichVu ct) {
+        if (NghiepVuPhieu.dangChoKiemTra(phieuDangChon)) {
+            hienLoiTrangThai("Kết thúc kiểm tra xe trước khi cập nhật hạng mục sửa.");
+            return;
+        }
         if (!NghiepVuPhieu.duocDoiHangMuc(ct, PhienDangNhap.maKyThuatVienDeLoc())) {
             JOptionPane.showMessageDialog(view, "Hạng mục này được giao cho " + ct.getKyThuatVien().getHoTen()
                     + ". Bạn chỉ cập nhật được hạng mục của mình.", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
@@ -422,19 +467,14 @@ public class QLTienDoSuaChuaController {
                     view.getPnlHopLoiTrangThai().setVisible(true);
                     return;
                 }
-                if (moi == TrangThaiTienDo.HOAN_THANH && DichVu.MA_KIEM_TRA_TONG_QUAT.equals(ct.getDichVu().getMaDichVu())
-                        && phieuDangChon.getDanhSachDichVu().size() == 1
-                        && JOptionPane.showConfirmDialog(view, "Phiếu chưa có hạng mục sửa nào. Kiểm tra xong mà không cần sửa"
-                                + " thì phiếu sẽ hoàn thành và không thêm hạng mục được nữa.\nTiếp tục?",
-                                "Xác nhận kiểm tra xong", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-                    return;
-                }
-                if (!NghiepVuPhieu.capNhatHangMuc(ct.getPhieu().getMaPhieuTNSC(), ct.getDichVu().getMaDichVu(), moi,
-                        PhienDangNhap.getHienTai().getTenDangNhap())) {
-                    JOptionPane.showMessageDialog(view, "Phiếu đã có hóa đơn hoặc đã hủy nên không thể cập nhật hạng mục.",
+                String maPhieu = ct.getPhieu().getMaPhieuTNSC();
+                boolean daLuu = NghiepVuPhieu.capNhatHangMuc(maPhieu, ct.getDichVu().getMaDichVu(), moi,
+                        ct.getTrangThaiTienDo(), PhienDangNhap.maKyThuatVienDeLoc(), PhienDangNhap.getHienTai().getTenDangNhap());
+                if (!daLuu) {
+                    JOptionPane.showMessageDialog(view, "Hạng mục vừa thay đổi hoặc phiếu đã khóa. Dữ liệu sẽ được tải lại.",
                             "Cảnh báo", JOptionPane.WARNING_MESSAGE);
                 }
-                taiLai(ct.getPhieu().getMaPhieuTNSC());
+                loadDanhSachPhieu(maPhieu, daLuu);
             }
         } catch (IllegalArgumentException ex) {
             hienLoiTrangThai(ex.getMessage());
@@ -443,13 +483,17 @@ public class QLTienDoSuaChuaController {
         }
     }
 
+    private void chonTabTatCa() {
+        tabTrangThaiDangChon = "Tất cả";
+        JButton[] pills = view.getBtnLocTrangThai();
+        for (int i = 0; i < pills.length; i++) {
+            view.capNhatStyleNutPill(pills[i], "Tất cả".equals(pills[i].getText()));
+        }
+    }
+
     public void chonPhieuVaMoManHinh(String maPhieuTNSC, boolean moYeuCauPhuTung) {
         if (maPhieuTNSC != null) {
-            tabTrangThaiDangChon = "Tất cả";
-            JButton[] pills = view.getBtnLocTrangThai();
-            for (int i = 0; i < pills.length; i++) {
-                view.capNhatStyleNutPill(pills[i], i == 1);
-            }
+            chonTabTatCa();
             // Từ khóa cũ có thể làm phiếu cần mở không có trong danh sách.
             view.getTxtTimPhieu().setText("");
             loadDanhSachPhieu(maPhieuTNSC);

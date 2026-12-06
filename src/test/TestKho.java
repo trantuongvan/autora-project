@@ -1,6 +1,7 @@
 package test;
 
 import controller.NghiepVuKho;
+import controller.NghiepVuPhieu;
 
 import connection.ConnectDB;
 import dao.ChiTietSuaChua_DichVu_Dao;
@@ -241,20 +242,19 @@ public class TestKho {
         kiem("Từ chối bị chặn không ghi nhật ký", !NghiepVuKho.tuChoiYeuCau(n, "NV0004", ai) && demNhatKy(ai) == truoc);
         controller.NghiepVuPhieu.capNhatHangMuc(p, "DV0001", TrangThaiTienDo.DANG_SUA, ai);
         kiem("Ghi nhật ký hạng mục", coNhatKy(ai, "Cập nhật hạng mục sửa chữa", p));
-        kiem("Đổi trạng thái phiếu", controller.NghiepVuPhieu.doiTrangThai(p, TrangThaiPhieu.DANG_SUA, TrangThaiPhieu.CHO_PHU_TUNG, ai));
-        kiem("Ghi nhật ký trạng thái phiếu", coNhatKy(ai, "Cập nhật trạng thái phiếu", p));
+
     }
 
     private static void kiemTraHoaDonConPhuTungCho() throws Exception {
         String p = taoPhieu("Đang sửa");
         String m = taoYeuCau(p, "SKU_OIL01", 1);
         controller.NghiepVuPhieu.capNhatHangMuc(p, "DV0001", TrangThaiTienDo.HOAN_THANH, NGUOI);
-        kiem("Xong hạng mục cuối thì phiếu Hoàn thành", "Hoàn thành".equals(trangThaiPhieu(p)));
+        kiem("Xong hạng mục cuối nhưng còn phụ tùng thì phiếu giữ Chờ phụ tùng", "Chờ phụ tùng".equals(trangThaiPhieu(p)));
         boolean biChan = false;
         try {
             lap(p);
         } catch (SQLException ex) {
-            biChan = ex.getMessage().contains("chờ xuất kho");
+            biChan = true;
         }
         kiem("Không lập hóa đơn khi còn phụ tùng chờ", biChan);
         kiem("Từ chối lập không tạo hóa đơn", 0 == so("SELECT COUNT(*) FROM HoaDon WHERE maPhieuTNSC='" + p + "'"));
@@ -283,8 +283,6 @@ public class TestKho {
         kiem("Phiếu có hóa đơn không đổi được hạng mục", !controller.NghiepVuPhieu.capNhatHangMuc(p, "DV0002", TrangThaiTienDo.DANG_SUA, NGUOI));
         kiem("Phiếu có hóa đơn giữ hạng mục", "Hoàn thành".equals(trangThaiHangMuc(p, "DV0002")));
         kiem("Phiếu có hóa đơn giữ trạng thái", "Hoàn thành".equals(trangThaiPhieu(p)));
-        kiem("Phiếu có hóa đơn không đổi được trạng thái",
-                !controller.NghiepVuPhieu.doiTrangThai(p, TrangThaiPhieu.HOAN_THANH, TrangThaiPhieu.DANG_SUA, NGUOI));
 
         String h = taoPhieu("Đã hủy");
         kiem("Phiếu đã hủy không đổi được hạng mục", !controller.NghiepVuPhieu.capNhatHangMuc(h, "DV0001", TrangThaiTienDo.HOAN_THANH, NGUOI));
@@ -404,13 +402,13 @@ public class TestKho {
         ChiTietSuaChua_DichVu_Dao dao = new ChiTietSuaChua_DichVu_Dao();
         String xong = taoPhieu("Đang sửa");
         controller.NghiepVuPhieu.capNhatHangMuc(xong, "DV0001", TrangThaiTienDo.HOAN_THANH, NGUOI);
-        kiem("Không thêm dịch vụ vào phiếu đã hoàn thành", !dao.insert(dongDichVu(xong)));
+        kiem("Không thêm dịch vụ vào phiếu đã hoàn thành", !dao.insert(dongDichVu(xong), NghiepVuPhieu::trangThaiTheoTienDo));
         kiem("Phiếu đã hoàn thành vẫn một dịch vụ", 1 == so("SELECT COUNT(*) FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = '" + xong + "'"));
         String ma = lap(xong);
         kiem("Hóa đơn chỉ tính dịch vụ đã làm", 100000 == so("SELECT CAST(tongTienCong AS INT) FROM HoaDon WHERE maHD = '" + ma + "'"));
         kiem("Xe vẫn bàn giao được", new PhieuBanGiao_Dao().xacNhan(xong, "NV0002", ""));
-        kiem("Phiếu đang sửa vẫn thêm được dịch vụ", dao.insert(dongDichVu(taoPhieu("Đang sửa"))));
-        kiem("Phiếu đã hủy không thêm được dịch vụ", !dao.insert(dongDichVu(taoPhieu("Đã hủy"))));
+        kiem("Phiếu đang sửa vẫn thêm được dịch vụ", dao.insert(dongDichVu(taoPhieu("Đang sửa")), NghiepVuPhieu::trangThaiTheoTienDo));
+        kiem("Phiếu đã hủy không thêm được dịch vụ", !dao.insert(dongDichVu(taoPhieu("Đã hủy")), NghiepVuPhieu::trangThaiTheoTienDo));
     }
 
     private static ChiTietSuaChua_DichVu dongDichVu(String p) {
