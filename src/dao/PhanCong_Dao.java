@@ -16,7 +16,7 @@ import java.util.Map;
 /** Đọc ứng viên và hàng đợi; việc chọn ai do NghiepVuPhieu.chonKyThuatVien quyết định. */
 public class PhanCong_Dao {
 
-    /** Người làm được từng dịch vụ, theo mã dịch vụ. */
+    /** Người làm được từng dịch vụ, theo mã dịch vụ; chỉ kỹ thuật viên có tài khoản đang hoạt động. */
     public Map<String, List<PhanCongTuDong.UngVien>> docUngVien(List<DichVu> dichVu) throws SQLException {
         try (Connection connection = ConnectDB.getConnection()) {
             return docUngVien(connection, dichVu);
@@ -41,6 +41,8 @@ public class PhanCong_Dao {
         String sql = "SELECT k.maDichVu, ca.maCa, ca.tenCa, ca.gioBatDau, ca.gioKetThuc, "
                 + NhanVien_Dao.cotNhanVien("n", "") + " "
                 + "FROM NhanVien_DichVu k JOIN NhanVien n ON n.maNV = k.maNV "
+                // Chỉ người đăng nhập được với vai trò kỹ thuật viên mới thấy và làm được việc được giao.
+                + "JOIN TaiKhoan t ON t.maNV = n.maNV AND t.trangThai = 1 AND t.vaiTro = N'Kỹ thuật viên' "
                 + "LEFT JOIN CaLamViec ca ON ca.maCa = n.maCa "
                 + "WHERE k.maDichVu IN (" + in + ") ORDER BY n.maNV";
         Map<String, List<PhanCongTuDong.UngVien>> ketQua = new HashMap<>();

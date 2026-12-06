@@ -84,6 +84,7 @@ public class ChiTietPhieuSuaChuaController {
                 return;
             }
             taiDanhMuc();
+            taiDanhSachTho();
             view.getTxtBienSo().setText(phieu.getXe().getBienSo());
             view.getTxtXe().setText(phieu.getTenXe());
             view.getTxtKhachHang().setText(phieu.getXe().getKhachHang().getHoTen());
@@ -97,7 +98,7 @@ public class ChiTietPhieuSuaChuaController {
                 view.getCboTrangThai().addItem(TrangThaiPhieu.DA_HUY);
             }
             view.getCboTrangThai().setSelectedItem(phieu.getTrangThai());
-            view.getCboKtvPhuTrach().setSelectedItem(thoHienThi(phieu.getNhanVienPhuTrach()));
+            view.getCboKtvPhuTrach().getModel().setSelectedItem(thoHienThi(phieu.getNhanVienPhuTrach()));
             dao.PhieuYeuCauXuatKho_Dao yeuCauDao = new dao.PhieuYeuCauXuatKho_Dao();
             view.getThanhTienTrinh().setHienTai(NghiepVuPhieu.buocTienTrinh(
                     yeuCauDao.kiemTraTonTaiHoaDonHopLe(maPhieu), yeuCauDao.coYeuCauXuatKho(maPhieu)));
@@ -115,26 +116,21 @@ public class ChiTietPhieuSuaChuaController {
         for (DichVu dv : dichVuDao.findAll()) {
             view.getCboDichVu().addItem(dv);
         }
+    }
+
+    private void taiDanhSachTho() throws SQLException {
+        view.getCboKtvPhuTrach().removeAllItems();
+        view.getCboThoTrongBang().removeAllItems();
         view.getCboKtvPhuTrach().addItem(ChiTietPhieuSuaChua.CHO_PHAN_CONG);
         view.getCboThoTrongBang().addItem(ChiTietPhieuSuaChua.CHO_PHAN_CONG);
-        for (NhanVien nv : nhanVienDao.findByViTri(VaiTro.KY_THUAT_VIEN)) {
+        for (NhanVien nv : nhanVienDao.findDangHoatDong(VaiTro.KY_THUAT_VIEN)) {
             view.getCboKtvPhuTrach().addItem(nv);
             view.getCboThoTrongBang().addItem(nv);
         }
     }
 
-    /** Tìm mục đúng trong danh sách thợ để bảng hiển thị họ tên thay vì chỉ mã. */
     private Object thoHienThi(NhanVien tho) {
-        if (tho != null) {
-            JComboBox<Object> cbo = view.getCboThoTrongBang();
-            for (int i = 0; i < cbo.getItemCount(); i++) {
-                Object muc = cbo.getItemAt(i);
-                if (muc instanceof NhanVien && tho.getMaNV().equals(((NhanVien) muc).getMaNV())) {
-                    return muc;
-                }
-            }
-        }
-        return ChiTietPhieuSuaChua.CHO_PHAN_CONG;
+        return tho == null ? ChiTietPhieuSuaChua.CHO_PHAN_CONG : tho;
     }
 
     private void hienDanhSach() throws SQLException {
@@ -252,7 +248,7 @@ public class ChiTietPhieuSuaChuaController {
                 view.getTableModel().setValueAt(cu[1], i, ChiTietPhieuSuaChua.COT_TIEN_CONG);
             }
         }
-        view.getCboKtvPhuTrach().setSelectedItem(ktv);
+        view.getCboKtvPhuTrach().getModel().setSelectedItem(ktv);
         view.getTxtGhiChuKyThuat().setText(ghiChu);
     }
 
@@ -269,8 +265,12 @@ public class ChiTietPhieuSuaChuaController {
                         String.valueOf(view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_TIEN_CONG))));
             }
             Object ktv = view.getCboKtvPhuTrach().getSelectedItem();
-            return chiTietDao.luuPhanCong(maPhieu, danhSach, ktv instanceof NhanVien ? ((NhanVien) ktv).getMaNV() : null,
+            boolean daLuu = chiTietDao.luuPhanCong(maPhieu, danhSach, ktv instanceof NhanVien ? ((NhanVien) ktv).getMaNV() : null,
                     view.getTxtGhiChuKyThuat().getText().trim(), PhienDangNhap.getHienTai().getTenDangNhap());
+            if (!daLuu) {
+                throw new IllegalArgumentException("Không lưu được phân công. Kiểm tra lại tài khoản thợ mới chọn và trạng thái phiếu.");
+            }
+            return true;
         });
     }
 

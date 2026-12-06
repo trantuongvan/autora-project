@@ -250,11 +250,12 @@ public class PhieuTiepNhanVaSuaChua_Dao {
 
     boolean capNhatPhanCong(Connection connection, String ma, String maNVPhuTrach, String ghiChuKyThuat)
             throws SQLException {
-        String sql = "UPDATE p SET maNV_PhuTrach = ?, ghiChuKyThuat = ? FROM PhieuTiepNhanVaSuaChua p "
-                + "WHERE p.maPhieuTNSC = ? AND " + NOT_LOCKED;
+        String sql = "UPDATE p SET maNV_PhuTrach = moi.maNV, ghiChuKyThuat = ? FROM PhieuTiepNhanVaSuaChua p "
+                + "CROSS JOIN (VALUES (?)) moi(maNV) WHERE p.maPhieuTNSC = ? AND " + NOT_LOCKED
+                + " AND (p.maNV_PhuTrach = moi.maNV OR " + NhanVien_Dao.KTV_MOI_HOP_LE + ")";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, maNVPhuTrach);
-            statement.setString(2, ghiChuKyThuat);
+            statement.setString(1, ghiChuKyThuat);
+            statement.setString(2, maNVPhuTrach);
             statement.setString(3, ma);
             return statement.executeUpdate() == 1;
         }

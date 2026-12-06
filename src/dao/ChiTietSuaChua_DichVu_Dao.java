@@ -101,13 +101,15 @@ public class ChiTietSuaChua_DichVu_Dao {
 
     /**
      * Lưu thợ, tiền công từng dòng và KTV phụ trách trong một transaction; tiền công đổi thì ghi nhật ký (NFR-04).
-     * Trả về false và không lưu gì khi phiếu đã khóa hoặc dòng không còn tồn tại.
+     * Trả về false khi phiếu đã khóa, dòng không còn tồn tại hoặc tài khoản thợ mới chọn không hợp lệ.
      */
     public boolean luuPhanCong(String maPhieu, List<ChiTietSuaChua_DichVu> dong, String maNVPhuTrach,
             String ghiChuKyThuat, String tenDangNhap) throws SQLException {
         String sqlCu = "SELECT tienCongThucTe FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = ? AND maDichVu = ?";
-        String sql = "UPDATE c SET maNV_KyThuat = ?, tienCongThucTe = ? FROM ChiTietSuaChua_DichVu c "
-                + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? AND " + NOT_LOCKED;
+        String sql = "UPDATE c SET maNV_KyThuat = moi.maNV, tienCongThucTe = ? FROM ChiTietSuaChua_DichVu c "
+                + "CROSS JOIN (VALUES (?)) moi(maNV) "
+                + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? AND " + NOT_LOCKED
+                + " AND (c.maNV_KyThuat = moi.maNV OR " + NhanVien_Dao.KTV_MOI_HOP_LE + ")";
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement doc = connection.prepareStatement(sqlCu);
@@ -124,8 +126,8 @@ public class ChiTietSuaChua_DichVu_Dao {
                         }
                         cu = rs.getDouble(1);
                     }
-                    ghi.setString(1, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
-                    ghi.setDouble(2, d.getTienCongThucTe());
+                    ghi.setDouble(1, d.getTienCongThucTe());
+                    ghi.setString(2, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
                     ghi.setString(3, maPhieu);
                     ghi.setString(4, d.getDichVu().getMaDichVu());
                     if (ghi.executeUpdate() != 1) {

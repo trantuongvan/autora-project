@@ -128,7 +128,14 @@ public class ChiTietPhieuSuaChua extends JPanel {
         UIComponents.styleTable(tblChiTiet);
         tblChiTiet.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tblChiTiet.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
-        tblChiTiet.getColumnModel().getColumn(COT_THO).setCellEditor(new DefaultCellEditor(cboThoTrongBang));
+        tblChiTiet.getColumnModel().getColumn(COT_THO).setCellEditor(new DefaultCellEditor(cboThoTrongBang) {
+            @Override
+            public Component getTableCellEditorComponent(JTable table, Object value, boolean selected, int row, int col) {
+                // Giữ thợ đã khóa khi mở rồi đóng ô mà không chọn thợ thay thế.
+                cboThoTrongBang.getModel().setSelectedItem(value);
+                return super.getTableCellEditorComponent(table, value, selected, row, col);
+            }
+        });
         tblChiTiet.getColumnModel().getColumn(3).setCellRenderer(new BadgeRenderer(ChiTietPhieuSuaChua::mauTienDo));
         UIComponents.datDoRong(tblChiTiet, 50, 340, 230, 110, 130);
         DefaultTableCellRenderer veTien = new DefaultTableCellRenderer() {

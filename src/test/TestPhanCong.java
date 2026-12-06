@@ -59,6 +59,7 @@ public class TestPhanCong {
         kiemTraNhieuDichVu();
         kiemTraKhongAiLamDuoc();
         kiemTraHoaNhau();
+        kiemTraTaiKhoanKhongLamViec();
         kiemTraTaoTiepNhan();
         kiemTraNhanVienDao();
         System.out.println(soLoi == 0 ? "TAT CA DAT" : "SO LOI: " + soLoi);
@@ -282,6 +283,76 @@ public class TestPhanCong {
         thucThi("DELETE FROM DichVu WHERE maDichVu = 'DVT01'");
     }
 
+    private static void kiemTraTaiKhoanKhongLamViec() throws Exception {
+        xoaDuLieuThu();
+        try {
+            thucThi("UPDATE TaiKhoan SET trangThai = 0 WHERE maNV = 'NV0006'");
+            dung("Tài khoản bị khóa không được giao việc", tho(chon(D13, "DV0003"), "DV0003") == null);
+            dung("Tài khoản bị khóa không nhận DV0001", "NV0005".equals(tho(chon(D13, "DV0001"), "DV0001")));
+            dung("Danh sách chọn thợ không có tài khoản bị khóa", !coTrongDanhSachTho("NV0006") && coTrongDanhSachTho("NV0005"));
+            dung("Không lưu được thợ bị khóa trên dòng dịch vụ", !luuThoChoPhieuMau("NV0006", null));
+            dung("Không lưu được KTV phụ trách bị khóa", !luuThoChoPhieuMau("NV0005", "NV0006"));
+            dung("Lưu bị chặn thì dòng dịch vụ giữ thợ cũ",
+                    dem("SELECT COUNT(*) FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = 'PTNSC00002' AND maNV_KyThuat = 'NV0005'") == 1);
+            thucThi("UPDATE TaiKhoan SET trangThai = 1, vaiTro = N'Thủ kho' WHERE maNV = 'NV0006'");
+            dung("Danh sách chọn thợ không có người đã đổi sang vai trò khác", !coTrongDanhSachTho("NV0006"));
+            dung("Không lưu được người không còn là kỹ thuật viên", !luuThoChoPhieuMau("NV0006", null));
+            dung("Tài khoản không còn là kỹ thuật viên không được giao việc", tho(chon(D13, "DV0003"), "DV0003") == null);
+        } finally {
+            thucThi("UPDATE TaiKhoan SET trangThai = 1, vaiTro = N'Kỹ thuật viên' WHERE maNV = 'NV0006'");
+        }
+        dung("Mở lại tài khoản thì được giao lại", "NV0006".equals(tho(chon(D13, "DV0003"), "DV0003")));
+        dung("Mở lại tài khoản thì lại có trong danh sách chọn thợ", coTrongDanhSachTho("NV0006"));
+        kiemTraGiuThoCuKhiLuuGhiChu();
+    }
+
+    private static void kiemTraGiuThoCuKhiLuuGhiChu() throws Exception {
+        String ma = "PTNSC00002";
+        PhieuTiepNhanVaSuaChua_Dao dao = new PhieuTiepNhanVaSuaChua_Dao();
+        PhieuTiepNhanVaSuaChua cu = dao.findById(ma);
+        dao.capNhatPhanCong(ma, "NV0005", cu.getGhiChuKyThuat());
+        thucThi("UPDATE TaiKhoan SET trangThai = 0 WHERE maNV = 'NV0005'");
+        util.PhienDangNhap.batDau(new util.PhienDangNhap("NV0003", "NV0003", "Lễ tân", VaiTro.LE_TAN));
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(() -> {
+                gui.ChiTietPhieuSuaChua view = (gui.ChiTietPhieuSuaChua) gui.ChiTietPhieuSuaChua.createPanel(ma, null);
+                dung("Thợ cũ còn hiển thị khi tài khoản bị khóa",
+                        new NhanVien("NV0005").equals(view.getCboKtvPhuTrach().getSelectedItem()));
+                view.getTblChiTiet().editCellAt(0, gui.ChiTietPhieuSuaChua.COT_THO);
+                view.getTblChiTiet().getCellEditor().stopCellEditing();
+                view.getTxtGhiChuKyThuat().setText("Giữ phân công cũ");
+                view.getBtnLuuPhanCong().doClick();
+            });
+            PhieuTiepNhanVaSuaChua moi = dao.findById(ma);
+            dung("Lưu ghi chú giữ cả thợ phụ trách và thợ trên dòng",
+                    "Giữ phân công cũ".equals(moi.getGhiChuKyThuat())
+                    && new NhanVien("NV0005").equals(moi.getNhanVienPhuTrach())
+                    && new NhanVien("NV0005").equals(new ChiTietSuaChua_DichVu_Dao().findByPhieu(ma).get(0).getKyThuatVien()));
+        } finally {
+            util.PhienDangNhap.ketThuc();
+            thucThi("UPDATE TaiKhoan SET trangThai = 1 WHERE maNV = 'NV0005'");
+            dao.capNhatPhanCong(ma, cu.getNhanVienPhuTrach() == null ? null : cu.getNhanVienPhuTrach().getMaNV(),
+                    cu.getGhiChuKyThuat());
+        }
+    }
+
+    private static boolean coTrongDanhSachTho(String maNV) throws SQLException {
+        for (NhanVien nv : new NhanVien_Dao().findDangHoatDong(VaiTro.KY_THUAT_VIEN)) {
+            if (maNV.equals(nv.getMaNV())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Lưu phân công phiếu mẫu PTNSC00002 (một dòng DV0004) với thợ và KTV phụ trách cho trước. */
+    private static boolean luuThoChoPhieuMau(String maTho, String maPhuTrach) throws SQLException {
+        ChiTietSuaChua_DichVu_Dao dao = new ChiTietSuaChua_DichVu_Dao();
+        List<ChiTietSuaChua_DichVu> dong = dao.findByPhieu("PTNSC00002");
+        dong.get(0).setKyThuatVien(new NhanVien(maTho));
+        return dao.luuPhanCong("PTNSC00002", dong, maPhuTrach, "", "NV0001");
+    }
+
     private static void kiemTraHoaNhau() throws Exception {
         xoaDuLieuThu();
         thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Hoàn thành' WHERE maPhieuTNSC = 'PTNSC00002'");
@@ -404,6 +475,9 @@ public class TestPhanCong {
         nv.setCaLamViec(sang);
         nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0006"))));
         dao.update(nv, "NV0001");
+        // Chưa có tài khoản thì không đăng nhập được nên chưa được giao việc.
+        dung("KTV mới chưa có tài khoản không được giao", "NV0006".equals(tho(chon(D9, "DV0006"), "DV0006")));
+        new dao.TaiKhoan_Dao().insert(new entity.TaiKhoan(ma, VaiTro.KY_THUAT_VIEN, true, nv), "123456", "NV0001");
         // Lúc 09:00, KTV mới trong ca sáng thắng NV0006 (ca chiều 13:00) dù cùng 0 việc.
         dung("KTV mới trong ca thắng KTV ngoài ca", ma.equals(tho(chon(D9, "DV0006"), "DV0006")));
         dung("Trước khi xóa có dòng kỹ năng", dem("SELECT COUNT(*) FROM NhanVien_DichVu WHERE maNV = '" + ma + "'") == 1);
