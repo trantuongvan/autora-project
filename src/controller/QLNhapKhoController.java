@@ -362,7 +362,7 @@ public class QLNhapKhoController {
 
             try {
                 // Cho gõ dấu phẩy ngăn cách hàng nghìn (150,000) như ô giá ở Phụ tùng & Kho.
-                gia = QLPhuTungController.docGia(txtGia.getText());
+                gia = FormatUtil.docGia(txtGia.getText());
                 if (gia <= 0) throw new NumberFormatException();
                 if (!NghiepVuKho.giaNhapHopLe(ct.getPhuTung(), gia)) {
                     loiGia = true;

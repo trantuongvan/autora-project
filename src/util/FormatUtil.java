@@ -51,6 +51,11 @@ public class FormatUtil {
         return Double.parseDouble(s.replace(".", ""));
     }
 
+    /** Giá gõ tay: dấu chấm hoặc dấu phẩy đều là ngăn cách hàng nghìn. */
+    public static double docGia(String chuoi) {
+        return parseCurrency(chuoi == null ? null : chuoi.replace(',', '.'));
+    }
+
     /**
      * Định dạng LocalDateTime thành chuỗi theo chuẩn "dd/MM/yyyy HH:mm".
      */

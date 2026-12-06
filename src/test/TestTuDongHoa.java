@@ -153,7 +153,7 @@ public class TestTuDongHoa {
             String hien = util.FormatUtil.formatCurrency(150000);
             dung("Tiền hiển thị kiểu Việt dù máy đặt kiểu Anh: " + hien, "150.000đ".equals(hien));
             dung("Tiền đã hiển thị đọc lại được", util.FormatUtil.parseCurrency(hien) == 150000);
-            dung("Ô giá nhận dấu phẩy ngăn cách hàng nghìn", controller.QLPhuTungController.docGia("150,000") == 150000);
+            dung("Ô giá nhận dấu phẩy ngăn cách hàng nghìn", util.FormatUtil.docGia("150,000") == 150000);
         } finally {
             java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, cu);
         }
