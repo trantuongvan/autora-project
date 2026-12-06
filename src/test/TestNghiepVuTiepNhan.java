@@ -172,6 +172,9 @@ public class TestNghiepVuTiepNhan {
         dung("Có hạng mục chưa bắt đầu thì phiếu Chờ sửa",
                 NghiepVuPhieu.trangThaiTheoTienDo(chonSan, false) == TrangThaiPhieu.CHO_KIEM_TRA
                 && "Chờ sửa".equals(NghiepVuPhieu.trangThaiHienThiKTV(chonSan)));
+        chonSan.setTrangThai(TrangThaiPhieu.DANG_SUA);
+        dung("Phiếu từ luồng cũ chưa bắt đầu hạng mục hiển thị Chờ sửa",
+                "Chờ sửa".equals(NghiepVuPhieu.trangThaiHienThiKTV(chonSan)));
         sua.setTrangThaiTienDo(TrangThaiTienDo.DANG_SUA);
         dung("Có hạng mục đã bắt đầu thì phiếu Đang sửa",
                 NghiepVuPhieu.trangThaiTheoTienDo(chonSan, false) == TrangThaiPhieu.DANG_SUA);
@@ -419,8 +422,21 @@ public class TestNghiepVuTiepNhan {
             chan = true;
         }
         dung("Kiểm tra xong thì không thêm hạng mục từ màn hình KTV", chan
-                && !chiTietDao.themSauKiemTra(ma, Arrays.asList(dongMoi(ma, "DV0003")), null, "ktv01")
+                && !chiTietDao.themSauKiemTra(ma, Arrays.asList(dongMoi(ma, "DV0003")), null, tho, "ktv01")
                 && chiTietDao.findByPhieu(ma).size() == 2);
+        NhanVien nguoiSua = chiTietDao.findByPhieu(ma).get(1).getKyThuatVien();
+        String ktvKhac = "NV0005".equals(nguoiSua.getMaNV()) ? "NV0006" : "NV0005";
+        boolean chanThoKhac = false;
+        try {
+            NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.HOAN_THANH, TrangThaiTienDo.DANG_SUA, ktvKhac, "ktv02");
+        } catch (IllegalArgumentException ex) {
+            chanThoKhac = true;
+        }
+        dung("KTV khác không ghi được tiến độ sửa", chanThoKhac
+                && chiTietDao.findByPhieu(ma).get(1).getTrangThaiTienDo() == TrangThaiTienDo.DANG_SUA);
+        dung("Trạng thái hạng mục cũ không ghi đè trạng thái mới",
+                !NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA,
+                        nguoiSua.getMaNV(), "ktv01"));
         dung("Thêm một hạng mục sửa nữa",
                 chiTietDao.insert(dongMoi(ma, "DV0003"), NghiepVuPhieu::trangThaiTheoTienDo));
         dung("Xong một trong hai hạng mục thì phiếu vẫn Đang sửa và đạt 50%",

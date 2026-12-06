@@ -108,9 +108,10 @@ public final class NghiepVuPhieu {
     /** Phiếu được giao cho kỹ thuật viên (chuỗi rỗng: mọi phiếu), kèm tiến độ đã tóm tắt. */
     public static List<PhieuTiepNhanVaSuaChua> timPhieuDuocGiao(String maKyThuatVien, String tuKhoa, String trangThai)
             throws SQLException {
-        boolean locBuocDau = "Chờ kiểm tra".equals(trangThai) || "Đang kiểm tra".equals(trangThai) || "Chờ sửa".equals(trangThai);
+        boolean locBuocDau = "Chờ kiểm tra".equals(trangThai) || "Đang kiểm tra".equals(trangThai)
+                || "Chờ sửa".equals(trangThai) || "Đang sửa".equals(trangThai);
         List<PhieuTiepNhanVaSuaChua> ds = new TienDoSuaChua_Dao().searchPhieuĐượcGiao(
-                maKyThuatVien, tuKhoa, locBuocDau ? TrangThaiPhieu.CHO_KIEM_TRA.getText() : trangThai);
+                maKyThuatVien, tuKhoa, locBuocDau ? "Chưa xong" : trangThai);
         if (locBuocDau) {
             ds.removeIf(p -> !trangThai.equals(trangThaiHienThiKTV(p)));
         }
@@ -143,14 +144,26 @@ public final class NghiepVuPhieu {
         return p.getTongSoHangMuc() == 0 ? 0 : p.getSoHangMucHoanThanh() * 100 / p.getTongSoHangMuc();
     }
 
-    /** Nhãn cho kỹ thuật viên: "Chờ kiểm tra" khi còn bước kiểm tra, "Chờ sửa" khi lễ tân đã chọn sẵn việc. */
-    public static String trangThaiHienThiKTV(PhieuTiepNhanVaSuaChua p) {
-        TrangThaiPhieu tt = p.getTrangThai();
-        if (tt == null || tt == TrangThaiPhieu.CHO_KIEM_TRA) {
-            ChiTietSuaChua_DichVu kiemTra = dongKiemTra(p);
-            return dangChoKiemTra(p) ? nhanKiemTra(kiemTra.getTrangThaiTienDo()) : "Chờ sửa";
+    /** Đọc lại giai đoạn trước khi sửa từ hạng mục, kể cả phiếu ghi Đang sửa theo luồng cũ. */
+    public static TrangThaiPhieu giaiDoanHienThi(PhieuTiepNhanVaSuaChua p) {
+        TrangThaiPhieu trangThai = p.getTrangThai();
+        if (trangThai == TrangThaiPhieu.DANG_SUA || trangThai == TrangThaiPhieu.CHO_KIEM_TRA) {
+            TrangThaiPhieu tinhLai = trangThaiTheoTienDo(p, false);
+            if (tinhLai == TrangThaiPhieu.CHO_KIEM_TRA || tinhLai == TrangThaiPhieu.DANG_SUA) {
+                return tinhLai;
+            }
         }
-        return tt.getText();
+        return trangThai;
+    }
+
+    public static String trangThaiHienThiKTV(PhieuTiepNhanVaSuaChua p) {
+        TrangThaiPhieu trangThai = giaiDoanHienThi(p);
+        if (trangThai == null || trangThai == TrangThaiPhieu.CHO_KIEM_TRA) {
+            ChiTietSuaChua_DichVu kiemTra = dongKiemTra(p);
+            return kiemTra == null || kiemTra.getTrangThaiTienDo() == TrangThaiTienDo.HOAN_THANH
+                    ? "Chờ sửa" : nhanKiemTra(kiemTra.getTrangThaiTienDo());
+        }
+        return trangThai.getText();
     }
 
     /** Bước của thanh tiến trình: 4 Thanh toán khi đã có hóa đơn, 3 Xuất kho khi đã yêu cầu phụ tùng, còn lại 2 Chỉ định. */
@@ -250,10 +263,15 @@ public final class NghiepVuPhieu {
      */
     public static boolean capNhatHangMuc(String maPhieu, String maDichVu, TrangThaiTienDo moi, String tenDangNhap)
             throws SQLException {
+        return capNhatHangMuc(maPhieu, maDichVu, moi, null, "", tenDangNhap);
+    }
+
+    public static boolean capNhatHangMuc(String maPhieu, String maDichVu, TrangThaiTienDo moi,
+            TrangThaiTienDo cu, String maKtv, String tenDangNhap) throws SQLException {
         if (DichVu.MA_KIEM_TRA_TONG_QUAT.equalsIgnoreCase(maDichVu)) {
             throw new IllegalArgumentException("Dùng thao tác ở mục Kiểm tra xe để cập nhật bước này.");
         }
-        return capNhatTienDo(maPhieu, maDichVu, moi, null, null, tenDangNhap);
+        return capNhatTienDo(maPhieu, maDichVu, moi, cu, maKtv, tenDangNhap);
     }
 
     public static boolean capNhatKiemTra(String maPhieu, TrangThaiTienDo cu, String maKtv, String tenDangNhap)
@@ -268,12 +286,14 @@ public final class NghiepVuPhieu {
     private static boolean capNhatTienDo(String maPhieu, String maDichVu, TrangThaiTienDo moi,
             TrangThaiTienDo cu, String maKtv, String tenDangNhap) throws SQLException {
         return new TienDoSuaChua_Dao().capNhatTienDoHangMuc(maPhieu, maDichVu, moi, cu, (phieu, conChoPhuTung) -> {
-            ChiTietSuaChua_DichVu dong = dongKiemTra(phieu);
-            if (cu != null && !duocDoiHangMuc(dong, maKtv)) {
-                throw new IllegalArgumentException("Bước kiểm tra đã được giao cho kỹ thuật viên khác.");
+            boolean laKiemTra = DichVu.MA_KIEM_TRA_TONG_QUAT.equalsIgnoreCase(maDichVu);
+            ChiTietSuaChua_DichVu dong = phieu.getDanhSachDichVu().stream()
+                    .filter(d -> maDichVu.equalsIgnoreCase(d.getDichVu().getMaDichVu())).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Hạng mục không còn trên phiếu."));
+            if (!duocDoiHangMuc(dong, maKtv)) {
+                throw new IllegalArgumentException("Hạng mục đã được giao cho kỹ thuật viên khác.");
             }
-            if (cu == null && dangChoKiemTra(phieu)
-                    && moi != TrangThaiTienDo.CHO_SUA) {
+            if (!laKiemTra && dangChoKiemTra(phieu) && moi != TrangThaiTienDo.CHO_SUA) {
                 throw new IllegalArgumentException("Hoàn thành kiểm tra tổng quát trước khi sửa hạng mục khác.");
             }
             return trangThaiTheoTienDo(phieu, conChoPhuTung);
@@ -313,8 +333,8 @@ public final class NghiepVuPhieu {
         for (DichVu dv : moi) {
             dong.add(new ChiTietSuaChua_DichVu(p, dv, phanCong.getPhanCong().get(dv), TrangThaiTienDo.CHO_SUA, dv.getTienCong()));
         }
-        if (!new ChiTietSuaChua_DichVu_Dao().themSauKiemTra(p.getMaPhieuTNSC(), dong, phanCong.getDuKien(), tenDangNhap)) {
-            throw new IllegalArgumentException("Không thêm được: phiếu đã kiểm tra xong, đã có hóa đơn hoặc đã hủy.");
+        if (!new ChiTietSuaChua_DichVu_Dao().themSauKiemTra(p.getMaPhieuTNSC(), dong, phanCong.getDuKien(), maKyThuatVien, tenDangNhap)) {
+            throw new IllegalArgumentException("Không thêm được hạng mục. Kiểm tra lại tiến độ, phân công và trạng thái phiếu.");
         }
         return phanCong;
     }

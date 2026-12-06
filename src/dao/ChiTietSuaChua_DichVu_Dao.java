@@ -91,12 +91,13 @@ public class ChiTietSuaChua_DichVu_Dao {
      * hóa đơn, đã hủy hoặc hạng mục đã có.
      */
     public boolean themSauKiemTra(String maPhieu, List<ChiTietSuaChua_DichVu> dong, java.time.LocalDateTime duKienMoi,
-            String tenDangNhap) throws SQLException {
+            String maKtv, String tenDangNhap) throws SQLException {
         String sql = "INSERT INTO ChiTietSuaChua_DichVu "
                 + "(maPhieuTNSC, maDichVu, maNV_KyThuat, trangThaiTienDo, tienCongThucTe) "
                 + "SELECT ?, ?, ?, ?, ? "
                 + "WHERE EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? "
-                + "AND c.trangThaiTienDo = N'Đang sửa' AND " + NOT_LOCKED + ") "
+                + "AND c.trangThaiTienDo = N'Đang sửa' AND (? = '' OR c.maNV_KyThuat IS NULL OR c.maNV_KyThuat = ?) "
+                + "AND " + NOT_LOCKED + ") "
                 + "AND NOT EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ?)";
         String sqlDuKien = "UPDATE PhieuTiepNhanVaSuaChua SET thoiGianDuKien = ? "
                 + "WHERE maPhieuTNSC = ? AND (thoiGianDuKien IS NULL OR thoiGianDuKien < ?)";
@@ -117,8 +118,10 @@ public class ChiTietSuaChua_DichVu_Dao {
                     them.setDouble(5, d.getTienCongThucTe());
                     them.setString(6, maPhieu);
                     them.setString(7, DichVu.MA_KIEM_TRA_TONG_QUAT);
-                    them.setString(8, maPhieu);
-                    them.setString(9, maDichVu);
+                    them.setString(8, maKtv);
+                    them.setString(9, maKtv);
+                    them.setString(10, maPhieu);
+                    them.setString(11, maDichVu);
                     if (them.executeUpdate() != 1) {
                         connection.rollback();
                         return false;
@@ -177,6 +180,10 @@ public class ChiTietSuaChua_DichVu_Dao {
             connection.setAutoCommit(false);
             try (PreparedStatement doc = connection.prepareStatement(sqlCu);
                     PreparedStatement ghi = connection.prepareStatement(sql)) {
+                if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(connection, maPhieu)) {
+                    connection.rollback();
+                    return false;
+                }
                 NhatKy_Dao nhatKy = new NhatKy_Dao();
                 for (ChiTietSuaChua_DichVu d : dong) {
                     doc.setString(1, maPhieu);
