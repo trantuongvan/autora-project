@@ -75,7 +75,10 @@ public class QLTiepNhanSuaChuaController {
         try {
             DefaultListModel<DichVu> model = (DefaultListModel<DichVu>) view.getLstDichVu().getModel();
             for (DichVu dv : dichVuDao.findAll()) {
-                model.addElement(dv);
+                // Kiểm tra tổng quát chỉ tự thêm khi để trống, chọn kèm dịch vụ khác sẽ giữ phiếu ở Chờ kiểm tra.
+                if (!DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dv.getMaDichVu())) {
+                    model.addElement(dv);
+                }
             }
         } catch (SQLException ex) {
             hienLoiDuLieu("Không thể tải danh mục dịch vụ.", ex);
@@ -290,11 +293,8 @@ public class QLTiepNhanSuaChuaController {
 
     /** Trả về false khi đã báo lỗi nghiệp vụ lên form. */
     private boolean taoPhieuMoi(PhieuTiepNhanVaSuaChua p) throws SQLException {
+        // Để trống: NghiepVuPhieu.tiepNhan thêm "Kiểm tra tổng quát" để KTV kiểm tra rồi thêm việc.
         List<DichVu> dichVu = view.getLstDichVu().getSelectedValuesList();
-        if (dichVu.isEmpty()) {
-            view.hienLoi("Vui lòng chọn ít nhất một hạng mục dịch vụ.");
-            return false;
-        }
 
         Xe xeMoi = xeDaCo ? null : docXeMoi();
         String bienSo = xeDaCo ? view.getTxtBienSo().getText().trim() : xeMoi.getBienSo();
@@ -341,24 +341,8 @@ public class QLTiepNhanSuaChuaController {
         p.setNhanVienLap(new NhanVien(PhienDangNhap.getHienTai().getMaNV()));
         p.setThoiGianTiepNhan(LocalDateTime.now());
         p.setTrangThai(TrangThaiPhieu.CHO_KIEM_TRA);
-        ketQuaPhanCong = moTaPhanCong(NghiepVuPhieu.tiepNhan(khachMoi, xeMoi, p, dichVu));
+        ketQuaPhanCong = NghiepVuPhieu.tiepNhan(khachMoi, xeMoi, p, dichVu).moTa();
         return true;
-    }
-
-    private static String moTaPhanCong(PhanCongTuDong.KetQua ketQua) {
-        StringBuilder mo = new StringBuilder();
-        for (java.util.Map.Entry<DichVu, NhanVien> dong : ketQua.getPhanCong().entrySet()) {
-            if (dong.getValue() != null) {
-                mo.append("\n- ").append(dong.getKey().getTenDichVu()).append(": ").append(dong.getValue().getHoTen());
-            }
-        }
-        if (ketQua.getPhuTrach() != null) {
-            mo.append("\nKTV phụ trách: ").append(ketQua.getPhuTrach().getHoTen());
-        }
-        for (String ghiChu : ketQua.getGhiChu()) {
-            mo.append("\nCần chú ý: ").append(ghiChu);
-        }
-        return mo.length() == 0 ? null : "Đã tự phân công:" + mo;
     }
 
     private KhachHang docKhachMoi() {

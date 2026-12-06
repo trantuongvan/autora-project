@@ -36,6 +36,23 @@ public class PhanCongTuDong {
         public NhanVien getPhuTrach() { return phuTrach; }
         /** Giờ xong muộn nhất trong các dịch vụ đã giao (tính theo ca và thời gian chuẩn); null khi chưa giao được dịch vụ nào. */
         public LocalDateTime getDuKien() { return duKien; }
+
+        /** Báo lại cho người dùng ai được giao việc gì; null khi chưa giao được gì và không có ghi chú. */
+        public String moTa() {
+            StringBuilder mo = new StringBuilder();
+            for (Map.Entry<DichVu, NhanVien> dong : phanCong.entrySet()) {
+                if (dong.getValue() != null) {
+                    mo.append("\n- ").append(dong.getKey().getTenDichVu()).append(": ").append(dong.getValue().getHoTen());
+                }
+            }
+            if (phuTrach != null) {
+                mo.append("\nKTV phụ trách: ").append(phuTrach.getHoTen());
+            }
+            for (String chu : ghiChu) {
+                mo.append("\nCần chú ý: ").append(chu);
+            }
+            return mo.length() == 0 ? null : "Đã tự phân công:" + mo;
+        }
     }
 
     /** Người làm được một dịch vụ. */

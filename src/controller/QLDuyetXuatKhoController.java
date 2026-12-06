@@ -324,7 +324,7 @@ public class QLDuyetXuatKhoController {
 
             // Nếu chưa có hóa đơn, tiến hành trừ kho bình thường
             String maThuKho = thuKhoHienTai != null ? thuKhoHienTai.getMaNV() : util.PhienDangNhap.getHienTai().getMaNV();
-            yeuCauDao.duyetXuatKho(
+            NghiepVuKho.duyetXuatKho(
                     yeuCauDangChon.getMaPhieuYC(),
                     yeuCauDangChon.getPhieu().getMaPhieuTNSC(),
                     maThuKho,
@@ -349,7 +349,7 @@ public class QLDuyetXuatKhoController {
         if (cf == JOptionPane.YES_OPTION) {
             try {
                 String maThuKho = thuKhoHienTai != null ? thuKhoHienTai.getMaNV() : util.PhienDangNhap.getHienTai().getMaNV();
-                if (!yeuCauDao.tuChoiYeuCau(yeuCauDangChon.getMaPhieuYC(), maThuKho,
+                if (!NghiepVuKho.tuChoiYeuCau(yeuCauDangChon.getMaPhieuYC(), maThuKho,
                         PhienDangNhap.getHienTai().getTenDangNhap())) {
                     JOptionPane.showMessageDialog(view, "Yêu cầu " + yeuCauDangChon.getMaPhieuYC()
                             + " không còn chờ xuất nên không thể từ chối.", "Cảnh báo", JOptionPane.WARNING_MESSAGE);

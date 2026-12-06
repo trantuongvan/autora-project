@@ -90,6 +90,7 @@ public class QLTienDoSuaChua extends JPanel {
 
     private final JButton btnMoYeuCauPhuTung = new NutVienMau("Yêu cầu phụ tùng", UIConstants.ROLE_RECEPTION);
     private final JButton btnCapNhatTrangThai = UIComponents.nutChinh("Cập nhật trạng thái", UIConstants.ROLE_MANAGER);
+    private final JButton btnThemHangMuc = UIComponents.nutPhu("+ Thêm hạng mục");
 
     // =========================================================================
     // THÀNH PHẦN MÀN HÌNH 3: LẬP PHIẾU YÊU CẦU PHỤ TÙNG
@@ -350,7 +351,13 @@ public class QLTienDoSuaChua extends JPanel {
         pnlChiTiet.them(pnlGridInfo, 16);
 
         // 4. Bảng Hạng mục dịch vụ được giao
-        pnlChiTiet.them(UIComponents.label("Hạng mục dịch vụ được giao", UIConstants.FONT_SECTION_TITLE.deriveFont(15f), UIConstants.TEXT_DARK), 18);
+        // Nút thêm hạng mục chỉ hiện khi KTV đang kiểm tra xe (controller bật/tắt).
+        JPanel pnlTieuDeHangMuc = UIComponents.trong(new BorderLayout());
+        pnlTieuDeHangMuc.add(UIComponents.label("Hạng mục dịch vụ được giao", UIConstants.FONT_SECTION_TITLE.deriveFont(15f), UIConstants.TEXT_DARK), BorderLayout.WEST);
+        btnThemHangMuc.setToolTipText("Thêm việc cần sửa tìm thấy khi kiểm tra xe");
+        btnThemHangMuc.setVisible(false);
+        pnlTieuDeHangMuc.add(btnThemHangMuc, BorderLayout.EAST);
+        pnlChiTiet.them(pnlTieuDeHangMuc, 18);
 
         cauhinhBangHangMuc();
         spHangMuc = UIComponents.cuonBang(tblHangMuc);
@@ -883,6 +890,7 @@ public class QLTienDoSuaChua extends JPanel {
     public JLabel getLblThongBaoLoiTrangThai() { return lblThongBaoLoiTrangThai; }
     public JButton getBtnMoYeuCauPhuTung() { return btnMoYeuCauPhuTung; }
     public JButton getBtnCapNhatTrangThai() { return btnCapNhatTrangThai; }
+    public JButton getBtnThemHangMuc() { return btnThemHangMuc; }
 
     public JButton getBtnQuayLai() { return btnQuayLai; }
     public JTextField getTxtMaYeuCau() { return txtMaYeuCau; }

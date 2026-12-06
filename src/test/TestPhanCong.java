@@ -172,14 +172,14 @@ public class TestPhanCong {
 
     private static void kiemTraDuLieuMau() throws Exception {
         List<DichVu> ds = new DichVu_Dao().findAll();
-        dung("DichVu_Dao nạp thời gian chuẩn", ds.size() == 6 && ds.get(0).getThoiGianChuan() == 120
-                && ds.get(1).getThoiGianChuan() == 45);
+        dung("DichVu_Dao nạp thời gian chuẩn", ds.size() == 7 && ds.get(0).getThoiGianChuan() == 30
+                && ds.get(1).getThoiGianChuan() == 120 && ds.get(2).getThoiGianChuan() == 45);
         NhanVien nv6 = new NhanVien_Dao().findById("NV0006");
         dung("NV0006 làm ca chiều", nv6.getCaLamViec() != null && "CA02".equals(nv6.getCaLamViec().getMaCa()));
         dung("NV0005 làm ca hành chính", "CA03".equals(new NhanVien_Dao().findById("NV0005").getCaLamViec().getMaCa()));
         dung("Đọc nhân viên không nạp kỹ năng", nv6.getDanhSachKyNang().isEmpty());
-        dung("NV0006 có 4 kỹ năng", new NhanVien_Dao().findKyNang("NV0006").size() == 4);
-        dung("NV0005 có 4 kỹ năng", new NhanVien_Dao().findKyNang("NV0005").size() == 4);
+        dung("NV0006 có 5 kỹ năng (gồm kiểm tra tổng quát)", new NhanVien_Dao().findKyNang("NV0006").size() == 5);
+        dung("NV0005 có 5 kỹ năng (gồm kiểm tra tổng quát)", new NhanVien_Dao().findKyNang("NV0005").size() == 5);
     }
 
     // ---------- chọn kỹ thuật viên ----------

@@ -94,6 +94,10 @@ public class QLDanhMucController {
 
     private void xoaDichVu() {
         String ma = view.getDichVu().getMaDangSua();
+        if (entity.DichVu.MA_KIEM_TRA_TONG_QUAT.equals(ma)) {
+            view.getDichVu().hienLoi("Không xóa được: tiếp nhận dùng dịch vụ này khi lễ tân chưa chọn hạng mục.");
+            return;
+        }
         if (ma == null || !xacNhanXoa("dịch vụ " + ma)) {
             return;
         }

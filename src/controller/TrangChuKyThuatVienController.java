@@ -169,7 +169,7 @@ public class TrangChuKyThuatVienController {
 
             String thaoTac;
             switch (p.getTrangThai()) {
-                case CHO_KIEM_TRA: thaoTac = "Bắt đầu →"; break;
+                case CHO_KIEM_TRA: thaoTac = NghiepVuPhieu.dangChoKiemTra(p) ? "Kiểm tra →" : "Bắt đầu →"; break;
                 case DANG_SUA: thaoTac = "Cập nhật tiến độ"; break;
                 case CHO_PHU_TUNG: thaoTac = "Yêu cầu phụ tùng"; break;
                 default: thaoTac = "Xem phiếu"; break;

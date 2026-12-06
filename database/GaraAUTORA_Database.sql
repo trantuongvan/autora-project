@@ -404,6 +404,8 @@ GO
 
 -- 5.5. Thêm Danh mục Dịch vụ
 INSERT INTO DichVu (maDichVu, tenDichVu, tienCong, thoiGianChuan) VALUES
+-- DV0000: phiếu không chọn dịch vụ nào lúc tiếp nhận thì KTV kiểm tra trước rồi thêm hạng mục cần sửa (miễn phí).
+('DV0000', N'Kiểm tra tổng quát', 0, 30),
 ('DV0001', N'Bảo dưỡng định kỳ cấp 1 (5.000 km)', 250000, 120),
 ('DV0002', N'Thay dầu động cơ & lọc nhớt', 150000, 45),
 ('DV0003', N'Vệ sinh kim phun buồng đốt', 450000, 90),
@@ -414,10 +416,12 @@ GO
 
 -- 5.5b. Kỹ năng kỹ thuật viên
 INSERT INTO NhanVien_DichVu (maNV, maDichVu) VALUES
+('NV0005', 'DV0000'),
 ('NV0005', 'DV0001'),
 ('NV0005', 'DV0002'),
 ('NV0005', 'DV0004'),
 ('NV0005', 'DV0005'),
+('NV0006', 'DV0000'),
 ('NV0006', 'DV0001'),
 ('NV0006', 'DV0003'),
 ('NV0006', 'DV0005'),

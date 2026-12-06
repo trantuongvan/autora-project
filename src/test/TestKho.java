@@ -1,5 +1,7 @@
 package test;
 
+import controller.NghiepVuKho;
+
 import connection.ConnectDB;
 import dao.ChiTietSuaChua_DichVu_Dao;
 import dao.DangNhap_Dao;
@@ -120,7 +122,7 @@ public class TestKho {
         kiem("Giá cũ vượt giá bán: cảnh báo tồn vẫn đọc được", dao.findDuoiNguongCanhBao("").contains(dao.findById(sku)));
         String p = taoPhieu("Đang sửa");
         String m = taoYeuCau(p, sku, 1);
-        yc.duyetXuatKho(m, p, "NV0004", dong(m, sku, 1), NGUOI);
+        NghiepVuKho.duyetXuatKho(m, p, "NV0004", dong(m, sku, 1), NGUOI);
         kiem("Giá cũ vượt giá bán: vẫn duyệt xuất được", ton(sku) == 0);
         PhuTung sua = dao.findById(sku);
         sua.setGiaBanLe(sua.getGiaNhap() + 5000);
@@ -183,12 +185,12 @@ public class TestKho {
         String p = taoPhieu("Đang sửa");
         String m = taoYeuCau(p, "SKU_FLT02", 2);
         int ton = ton("SKU_FLT02");
-        kiem("Duyệt lần đầu", yc.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_FLT02", 2), NGUOI));
+        kiem("Duyệt lần đầu", NghiepVuKho.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_FLT02", 2), NGUOI));
         kiem("Duyệt lần đầu trừ kho", ton("SKU_FLT02") == ton - 2);
         kiem("Duyệt xong phiếu về Đang sửa", "Đang sửa".equals(trangThaiPhieu(p)));
         boolean biChan = false;
         try {
-            yc.duyetXuatKho(m, p, "NV0001", dong(m, "SKU_FLT02", 2), NGUOI);
+            NghiepVuKho.duyetXuatKho(m, p, "NV0001", dong(m, "SKU_FLT02", 2), NGUOI);
         } catch (SQLException ex) {
             biChan = ex.getMessage().contains("không còn chờ xuất");
         }
@@ -196,7 +198,7 @@ public class TestKho {
         kiem("Duyệt lần hai không trừ thêm kho", ton("SKU_FLT02") == ton - 2);
         kiem("Duyệt lần hai không tính thêm tiền", 2 == so("SELECT soLuongSuDung FROM ChiTietSuaChua_PhuTung WHERE maPhieuTNSC='" + p + "'"));
         kiem("Duyệt lần hai giữ thủ kho đầu", "NV0004".equals(q("SELECT maNV_ThuKho FROM PhieuYeuCauXuatKho WHERE maPhieuYC='" + m + "'")));
-        kiem("Không từ chối yêu cầu đã xuất", !yc.tuChoiYeuCau(m, "NV0004", NGUOI));
+        kiem("Không từ chối yêu cầu đã xuất", !NghiepVuKho.tuChoiYeuCau(m, "NV0004", NGUOI));
         kiem("Yêu cầu đã xuất giữ nguyên", "Đã xuất".equals(trangThaiYeuCau(m)));
     }
 
@@ -206,19 +208,19 @@ public class TestKho {
         String b = taoYeuCau(p, "SKU_FLT02", 1);
         kiem("Còn yêu cầu chờ thì không hủy được phiếu", !phieuDao.huy(p, NGUOI));
         int ton = ton("SKU_FLT01");
-        kiem("Từ chối yêu cầu thứ nhất", yc.tuChoiYeuCau(a, "NV0004", NGUOI));
+        kiem("Từ chối yêu cầu thứ nhất", NghiepVuKho.tuChoiYeuCau(a, "NV0004", NGUOI));
         kiem("Từ chối không đổi tồn", ton("SKU_FLT01") == ton);
         kiem("Còn yêu cầu khác thì vẫn Chờ phụ tùng", "Chờ phụ tùng".equals(trangThaiPhieu(p)));
-        kiem("Từ chối hết thì về Đang sửa", yc.tuChoiYeuCau(b, "NV0004", NGUOI) && "Đang sửa".equals(trangThaiPhieu(p)));
-        kiem("Không từ chối hai lần", !yc.tuChoiYeuCau(b, "NV0004", NGUOI));
+        kiem("Từ chối hết thì về Đang sửa", NghiepVuKho.tuChoiYeuCau(b, "NV0004", NGUOI) && "Đang sửa".equals(trangThaiPhieu(p)));
+        kiem("Không từ chối hai lần", !NghiepVuKho.tuChoiYeuCau(b, "NV0004", NGUOI));
         kiem("Phiếu chỉ có yêu cầu bị từ chối thì hủy được", phieuDao.huy(p, NGUOI));
 
         String c = taoPhieu("Đang sửa");
         String d = taoYeuCau(c, "SKU_FLT01", 1);
         String e = taoYeuCau(c, "SKU_FLT02", 1);
-        yc.duyetXuatKho(d, c, "NV0004", dong(d, "SKU_FLT01", 1), NGUOI);
+        NghiepVuKho.duyetXuatKho(d, c, "NV0004", dong(d, "SKU_FLT01", 1), NGUOI);
         kiem("Duyệt một yêu cầu, còn yêu cầu khác thì vẫn Chờ phụ tùng", "Chờ phụ tùng".equals(trangThaiPhieu(c)));
-        yc.tuChoiYeuCau(e, "NV0004", NGUOI);
+        NghiepVuKho.tuChoiYeuCau(e, "NV0004", NGUOI);
         kiem("Phiếu đã xuất phụ tùng thì không hủy được", !phieuDao.huy(c, NGUOI));
     }
 
@@ -228,14 +230,14 @@ public class TestKho {
         String m = yc.nextId();
         yc.insertWithDetails(yeuCau(m, p), dong(m, "SKU_FLT01", 1), ai);
         kiem("Ghi nhật ký lập yêu cầu", coNhatKy(ai, "Lập phiếu yêu cầu xuất kho", m));
-        yc.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_FLT01", 1), ai);
+        NghiepVuKho.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_FLT01", 1), ai);
         kiem("Ghi nhật ký duyệt", coNhatKy(ai, "Duyệt xuất kho phụ tùng", m));
         String n = yc.nextId();
         yc.insertWithDetails(yeuCau(n, p), dong(n, "SKU_FLT01", 1), ai);
-        yc.tuChoiYeuCau(n, "NV0004", ai);
+        NghiepVuKho.tuChoiYeuCau(n, "NV0004", ai);
         kiem("Ghi nhật ký từ chối", coNhatKy(ai, "Từ chối yêu cầu xuất kho", n));
         int truoc = demNhatKy(ai);
-        kiem("Từ chối bị chặn không ghi nhật ký", !yc.tuChoiYeuCau(n, "NV0004", ai) && demNhatKy(ai) == truoc);
+        kiem("Từ chối bị chặn không ghi nhật ký", !NghiepVuKho.tuChoiYeuCau(n, "NV0004", ai) && demNhatKy(ai) == truoc);
         controller.NghiepVuPhieu.capNhatHangMuc(p, "DV0001", TrangThaiTienDo.DANG_SUA, ai);
         kiem("Ghi nhật ký hạng mục", coNhatKy(ai, "Cập nhật hạng mục sửa chữa", p));
         kiem("Đổi trạng thái phiếu", controller.NghiepVuPhieu.doiTrangThai(p, TrangThaiPhieu.DANG_SUA, TrangThaiPhieu.CHO_PHU_TUNG, ai));
@@ -255,14 +257,14 @@ public class TestKho {
         }
         kiem("Không lập hóa đơn khi còn phụ tùng chờ", biChan);
         kiem("Từ chối lập không tạo hóa đơn", 0 == so("SELECT COUNT(*) FROM HoaDon WHERE maPhieuTNSC='" + p + "'"));
-        yc.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_OIL01", 1), NGUOI);
+        NghiepVuKho.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_OIL01", 1), NGUOI);
         String ma = lap(p);
         kiem("Duyệt xong thì hóa đơn tính đủ phụ tùng", 650000 == so("SELECT CAST(tongTienPhuTung AS INT) FROM HoaDon WHERE maHD='" + ma + "'"));
 
         String r = taoPhieu("Đang sửa");
         String t = taoYeuCau(r, "SKU_OIL01", 1);
         controller.NghiepVuPhieu.capNhatHangMuc(r, "DV0001", TrangThaiTienDo.HOAN_THANH, NGUOI);
-        yc.tuChoiYeuCau(t, "NV0004", NGUOI);
+        NghiepVuKho.tuChoiYeuCau(t, "NV0004", NGUOI);
         kiem("Từ chối khi phiếu đã xong thì giữ Hoàn thành", "Hoàn thành".equals(trangThaiPhieu(r)));
         kiem("Từ chối xong thì lập được hóa đơn", lap(r) != null);
     }
@@ -298,7 +300,7 @@ public class TestKho {
         int goc = yc.countDaXuatHomNay();
         String p = taoPhieu("Đang sửa");
         String m = taoYeuCau(p, "SKU_FLT02", 1);
-        yc.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_FLT02", 1), NGUOI);
+        NghiepVuKho.duyetXuatKho(m, p, "NV0004", dong(m, "SKU_FLT02", 1), NGUOI);
         kiem("Duyệt hôm nay được đếm", yc.countDaXuatHomNay() == goc + 1);
         thucThi("UPDATE PhieuYeuCauXuatKho SET ngayXuat = DATEADD(month, -3, GETDATE()) WHERE maPhieuYC = '" + m + "'");
         kiem("Ngày khác không được đếm", yc.countDaXuatHomNay() == goc);

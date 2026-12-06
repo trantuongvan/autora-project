@@ -114,7 +114,9 @@ public class ChiTietPhieuSuaChuaController {
             return;
         }
         for (DichVu dv : dichVuDao.findAll()) {
-            view.getCboDichVu().addItem(dv);
+            if (!DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dv.getMaDichVu())) {
+                view.getCboDichVu().addItem(dv);
+            }
         }
     }
 
@@ -220,6 +222,10 @@ public class ChiTietPhieuSuaChuaController {
             return;
         }
         ChiTietSuaChua_DichVu dang = danhSach.get(view.getTblChiTiet().convertRowIndexToModel(dong));
+        if (DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dang.getDichVu().getMaDichVu())) {
+            view.hienLoi("Không thể xóa bước kiểm tra tổng quát của phiếu.");
+            return;
+        }
         if (dang.getTrangThaiTienDo() == TrangThaiTienDo.HOAN_THANH) {
             view.hienLoi("Không thể xóa dịch vụ đã hoàn thành.");
             return;
@@ -288,6 +294,10 @@ public class ChiTietPhieuSuaChuaController {
         phieu.setDanhSachDichVu(danhSach);
         if (trangThai == TrangThaiPhieu.HOAN_THANH && !NghiepVuPhieu.coTheHoanThanh(phieu)) {
             view.hienLoi("Chỉ hoàn thành được phiếu khi mọi dịch vụ đã hoàn thành.");
+            return;
+        }
+        if (NghiepVuPhieu.canKiemTraTruoc(phieu, trangThai)) {
+            view.hienLoi("Hoàn thành dịch vụ \"Kiểm tra tổng quát\" trước khi chuyển phiếu sang Đang sửa.");
             return;
         }
         ghi(() -> NghiepVuPhieu.doiTrangThai(maPhieu, hienTai, trangThai, PhienDangNhap.getHienTai().getTenDangNhap()));

@@ -81,6 +81,65 @@ public class ChiTietSuaChua_DichVu_Dao {
         }
     }
 
+    /**
+     * Thêm các hạng mục KTV tìm ra khi kiểm tra xe, lùi giờ dự kiến của phiếu nếu {@code duKienMoi} muộn hơn
+     * và ghi nhật ký, trong một transaction. False và không lưu gì khi bước kiểm tra đã xong, phiếu đã có
+     * hóa đơn, đã hủy hoặc hạng mục đã có.
+     */
+    public boolean themSauKiemTra(String maPhieu, List<ChiTietSuaChua_DichVu> dong, java.time.LocalDateTime duKienMoi,
+            String tenDangNhap) throws SQLException {
+        String sql = "INSERT INTO ChiTietSuaChua_DichVu "
+                + "(maPhieuTNSC, maDichVu, maNV_KyThuat, trangThaiTienDo, tienCongThucTe) "
+                + "SELECT ?, ?, ?, ?, ? "
+                + "WHERE EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? "
+                + "AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED + ") "
+                + "AND NOT EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu c WHERE c.maPhieuTNSC = ? AND c.maDichVu = ?)";
+        String sqlDuKien = "UPDATE PhieuTiepNhanVaSuaChua SET thoiGianDuKien = ? "
+                + "WHERE maPhieuTNSC = ? AND (thoiGianDuKien IS NULL OR thoiGianDuKien < ?)";
+        try (Connection connection = ConnectDB.getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement them = connection.prepareStatement(sql)) {
+                if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(connection, maPhieu)) {
+                    connection.rollback();
+                    return false;
+                }
+                StringBuilder ma = new StringBuilder();
+                for (ChiTietSuaChua_DichVu d : dong) {
+                    String maDichVu = d.getDichVu().getMaDichVu();
+                    them.setString(1, maPhieu);
+                    them.setString(2, maDichVu);
+                    them.setString(3, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
+                    them.setString(4, d.getTrangThaiTienDo().getText());
+                    them.setDouble(5, d.getTienCongThucTe());
+                    them.setString(6, maPhieu);
+                    them.setString(7, DichVu.MA_KIEM_TRA_TONG_QUAT);
+                    them.setString(8, maPhieu);
+                    them.setString(9, maDichVu);
+                    if (them.executeUpdate() != 1) {
+                        connection.rollback();
+                        return false;
+                    }
+                    ma.append(ma.length() == 0 ? "" : ", ").append(maDichVu);
+                }
+                if (duKienMoi != null) {
+                    try (PreparedStatement duKien = connection.prepareStatement(sqlDuKien)) {
+                        java.sql.Timestamp gio = java.sql.Timestamp.valueOf(duKienMoi);
+                        duKien.setTimestamp(1, gio);
+                        duKien.setString(2, maPhieu);
+                        duKien.setTimestamp(3, gio);
+                        duKien.executeUpdate();
+                    }
+                }
+                new NhatKy_Dao().ghi(connection, tenDangNhap, "Thêm hạng mục sau kiểm tra", maPhieu, null, ma.toString());
+                connection.commit();
+                return true;
+            } catch (SQLException | RuntimeException ex) {
+                connection.rollback();
+                throw ex;
+            }
+        }
+    }
+
     public boolean update(ChiTietSuaChua_DichVu chiTiet) throws SQLException {
         String sql = "UPDATE c SET maNV_KyThuat = ?, tienCongThucTe = ? "
                 + "FROM ChiTietSuaChua_DichVu c "
@@ -155,11 +214,12 @@ public class ChiTietSuaChua_DichVu_Dao {
     public boolean delete(String maPhieu, String maDichVu) throws SQLException {
         String sql = "DELETE c FROM ChiTietSuaChua_DichVu c "
                 + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? "
-                + "AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED;
+                + "AND c.maDichVu <> ? AND c.trangThaiTienDo <> N'Hoàn thành' AND " + NOT_LOCKED;
         try (Connection connection = ConnectDB.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, maPhieu);
             statement.setString(2, maDichVu);
+            statement.setString(3, DichVu.MA_KIEM_TRA_TONG_QUAT);
             return statement.executeUpdate() == 1;
         }
     }

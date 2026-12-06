@@ -3,6 +3,9 @@ package entity;
 import java.util.Objects;
 
 public class DichVu {
+    /** Dịch vụ tiếp nhận tự thêm khi lễ tân chưa chọn hạng mục: KTV kiểm tra xe rồi thêm việc cần sửa. */
+    public static final String MA_KIEM_TRA_TONG_QUAT = "DV0000";
+
     private String maDichVu;
     private String tenDichVu;
     private double tienCong;

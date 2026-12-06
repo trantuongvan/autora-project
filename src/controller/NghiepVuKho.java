@@ -1,12 +1,26 @@
 package controller;
 
+import dao.PhieuYeuCauXuatKho_Dao;
 import entity.ChiTietNhapKho;
+import entity.ChiTietYeuCauXuatKho;
 import entity.PhuTung;
+import java.sql.SQLException;
+import java.util.List;
 
 /** Nghiệp vụ kho: đủ tồn, cảnh báo tồn, giá nhập hợp lệ và số lượng nhập đề xuất. */
 public final class NghiepVuKho {
 
     private NghiepVuKho() {
+    }
+
+    public static boolean duyetXuatKho(String maYC, String maPhieu, String maThuKho,
+            List<ChiTietYeuCauXuatKho> chiTiet, String tenDangNhap) throws SQLException {
+        return new PhieuYeuCauXuatKho_Dao().duyetXuatKho(maYC, maPhieu, maThuKho, chiTiet, tenDangNhap,
+                NghiepVuPhieu::trangThaiSauKiemTra);
+    }
+
+    public static boolean tuChoiYeuCau(String maYC, String maThuKho, String tenDangNhap) throws SQLException {
+        return new PhieuYeuCauXuatKho_Dao().tuChoiYeuCau(maYC, maThuKho, tenDangNhap, NghiepVuPhieu::trangThaiSauKiemTra);
     }
 
     public static boolean duTon(PhuTung pt, int soLuong) {
