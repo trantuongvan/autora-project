@@ -203,6 +203,8 @@ CREATE TABLE PhieuYeuCauXuatKho (
     maPhieuTNSC VARCHAR(30) NOT NULL,
     maNV_KyThuat VARCHAR(20) NOT NULL,
     maNV_ThuKho VARCHAR(20),
+    phienBanBaoGia INT NULL,
+    lyDoTuChoi NVARCHAR(255) NULL,
     CONSTRAINT FK_PYC_PTNSC FOREIGN KEY (maPhieuTNSC) REFERENCES PhieuTiepNhanVaSuaChua(maPhieuTNSC),
     CONSTRAINT FK_PYC_KTV FOREIGN KEY (maNV_KyThuat) REFERENCES NhanVien(maNV),
     CONSTRAINT FK_PYC_ThuKho FOREIGN KEY (maNV_ThuKho) REFERENCES NhanVien(maNV)
@@ -345,6 +347,10 @@ CREATE TABLE BaoGiaSuaChua (
 );
 CREATE UNIQUE INDEX UX_BaoGia_DaChot ON BaoGiaSuaChua(maPhieuTNSC) WHERE trangThai = 'DA_CHOT';
 CREATE UNIQUE INDEX UX_BaoGia_ChoXacNhan ON BaoGiaSuaChua(maPhieuTNSC) WHERE trangThai = 'CHO_XAC_NHAN';
+ALTER TABLE PhieuYeuCauXuatKho ADD CONSTRAINT FK_PYC_BaoGia
+    FOREIGN KEY (maPhieuTNSC, phienBanBaoGia) REFERENCES BaoGiaSuaChua(maPhieuTNSC, phienBan);
+CREATE UNIQUE INDEX UX_PYC_BaoGia_ChoXuat ON PhieuYeuCauXuatKho(maPhieuTNSC, phienBanBaoGia)
+    WHERE phienBanBaoGia IS NOT NULL AND trangThai = N'Chờ xuất';
 
 CREATE TABLE ChiTietBaoGia (
     maPhieuTNSC VARCHAR(30) NOT NULL,

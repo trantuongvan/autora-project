@@ -1,6 +1,8 @@
 package dao;
 
 import connection.ConnectDB;
+import entity.BaoGiaSuaChua;
+import entity.DichVu;
 import entity.ChiTietYeuCauXuatKho;
 import entity.TrangThaiPhieu;
 import entity.NhanVien;
@@ -12,6 +14,7 @@ import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 public class PhieuYeuCauXuatKho_Dao {
@@ -26,9 +29,7 @@ public class PhieuYeuCauXuatKho_Dao {
                 + "AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
                 + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất')";
         try (PreparedStatement ps = c.prepareStatement(ghi)) {
-            boolean conThieu = phieu.isDaChotBaoGia() && phieu.getDanhSachDichVu().stream()
-                    .allMatch(d -> d.getTrangThaiTienDo() == entity.TrangThaiTienDo.HOAN_THANH)
-                    && BaoGiaSuaChua_Dao.conThieuPhuTung(c, maPhieu);
+            boolean conThieu = phieu.isDaChotBaoGia() && BaoGiaSuaChua_Dao.conThieuPhuTung(c, maPhieu);
             ps.setString(1, conThieu ? TrangThaiPhieu.CHO_PHU_TUNG.getText() : trangThaiSauKiemTra.apply(phieu).getText());
             ps.setString(2, maPhieu);
             ps.executeUpdate();
@@ -36,13 +37,17 @@ public class PhieuYeuCauXuatKho_Dao {
     }
 
     public String nextId() throws SQLException {
-        String sql = "SELECT 'PYC' + RIGHT('00000' + CAST(COALESCE(MAX(TRY_CONVERT(INT, SUBSTRING(maPhieuYC, 4, 20))), 0) + 1 AS VARCHAR(20)), 5) "
-                + "FROM PhieuYeuCauXuatKho";
-        try (Connection c = ConnectDB.getConnection();
-             Statement s = c.createStatement();
-             ResultSet r = s.executeQuery(sql)) {
+        try (Connection c = ConnectDB.getConnection()) {
+            return nextId(c, false);
+        }
+    }
+
+    private static String nextId(Connection c, boolean khoa) throws SQLException {
+        String sql = "SELECT COALESCE(MAX(TRY_CONVERT(INT, SUBSTRING(maPhieuYC, 4, 20))), 0) + 1 FROM PhieuYeuCauXuatKho"
+                + (khoa ? " WITH (UPDLOCK, HOLDLOCK)" : "");
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
             r.next();
-            return r.getString(1);
+            return String.format(java.util.Locale.ROOT, "PYC%05d", r.getInt(1));
         }
     }
 
@@ -71,7 +76,8 @@ public class PhieuYeuCauXuatKho_Dao {
         String k = keyword == null ? "" : keyword.trim();
         String tt = trangThai == null ? "" : trangThai.getText();
 
-        String sql = "SELECT yc.maPhieuYC, yc.ngayYeuCau, yc.ngayXuat, yc.trangThai, yc.maPhieuTNSC, yc.maNV_KyThuat, yc.maNV_ThuKho, nv.hoTen AS tenKTV "
+        String sql = "SELECT yc.maPhieuYC, yc.ngayYeuCau, yc.ngayXuat, yc.trangThai, yc.maPhieuTNSC, "
+                + "yc.maNV_KyThuat, yc.maNV_ThuKho, yc.phienBanBaoGia, yc.lyDoTuChoi, nv.hoTen AS tenKTV "
                 + "FROM PhieuYeuCauXuatKho yc "
                 + "LEFT JOIN NhanVien nv ON nv.maNV = yc.maNV_KyThuat "
                 + "WHERE (? = '' OR yc.maPhieuYC LIKE ? OR yc.maPhieuTNSC LIKE ? OR nv.hoTen LIKE ? "
@@ -104,6 +110,8 @@ public class PhieuYeuCauXuatKho_Dao {
                             new NhanVien(rs.getString("maNV_KyThuat")),
                             rs.getString("maNV_ThuKho") == null ? null : new NhanVien(rs.getString("maNV_ThuKho"))
                     );
+                    yc.setPhienBanBaoGia((Integer) rs.getObject("phienBanBaoGia"));
+                    yc.setLyDoTuChoi(rs.getString("lyDoTuChoi"));
                     String tenKTV = rs.getString("tenKTV");
                     if (tenKTV != null && !tenKTV.trim().isEmpty()) {
                         yc.getKyThuatVien().setHoTen(tenKTV);
@@ -113,6 +121,75 @@ public class PhieuYeuCauXuatKho_Dao {
             }
         }
         return list;
+    }
+
+    /** Đối soát phiếu đã chốt hoặc gửi lại sau khi kho từ chối, chỉ lấy lượng còn thiếu. */
+    public String doiSoatBaoGia(String maPhieu, String tenDangNhap) throws SQLException {
+        try (Connection c = ConnectDB.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                if (!BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM TaiKhoan WHERE tenDangNhap = ? AND trangThai = 1 "
+                        + "AND vaiTro IN (N'Thủ kho', N'Chủ cửa hàng')", tenDangNhap)) {
+                    throw new IllegalArgumentException("Chỉ thủ kho hoặc chủ cửa hàng được gửi lại yêu cầu tự tạo.");
+                }
+                kiemTraPhieuDuocXuat(c, maPhieu);
+                BaoGiaSuaChua ban = BaoGiaSuaChua_Dao.doc(c, maPhieu, true);
+                String maYC = ban == null ? null : taoTheoBaoGia(c, maPhieu, ban, tenDangNhap);
+                if (maYC != null) {
+                    try (PreparedStatement s = c.prepareStatement(
+                            "UPDATE PhieuTiepNhanVaSuaChua SET trangThai = N'Chờ phụ tùng' WHERE maPhieuTNSC = ?")) {
+                        s.setString(1, maPhieu);
+                        s.executeUpdate();
+                    }
+                }
+                c.commit();
+                return maYC;
+            } catch (SQLException | RuntimeException ex) {
+                c.rollback();
+                throw ex;
+            }
+        }
+    }
+
+    /** Gọi bên trong transaction đang khóa phiếu và đã ghi xác nhận báo giá. */
+    static String taoTheoBaoGia(Connection c, String maPhieu, BaoGiaSuaChua ban, String tenDangNhap) throws SQLException {
+        if (ban.dong().stream().noneMatch(BaoGiaSuaChua.Dong::phuTung)
+                || BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuYeuCauXuatKho WHERE maPhieuTNSC = ? "
+                        + "AND phienBanBaoGia IS NOT NULL AND trangThai = N'Chờ xuất'", maPhieu)) {
+            return null;
+        }
+        Map<String, Integer> conLai = docSoLuongConBaoGia(c, maPhieu);
+        if (conLai.values().stream().noneMatch(sl -> sl > 0)) {
+            return null;
+        }
+        String maKtv = ban.dong().stream().filter(d -> !d.phuTung() && !DichVu.MA_KIEM_TRA_TONG_QUAT.equals(d.ma()))
+                .map(BaoGiaSuaChua.Dong::maTho).filter(java.util.Objects::nonNull).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Báo giá chưa có KTV phụ trách hạng mục sửa."));
+        String maYC = nextId(c, true);
+        try (PreparedStatement s = c.prepareStatement("INSERT INTO PhieuYeuCauXuatKho "
+                + "(maPhieuYC, ngayYeuCau, trangThai, maPhieuTNSC, maNV_KyThuat, phienBanBaoGia) "
+                + "VALUES (?, GETDATE(), N'Chờ xuất', ?, ?, ?)")) {
+            s.setString(1, maYC);
+            s.setString(2, maPhieu);
+            s.setString(3, maKtv);
+            s.setInt(4, ban.phienBan());
+            s.executeUpdate();
+        }
+        try (PreparedStatement s = c.prepareStatement(
+                "INSERT INTO ChiTietYeuCauXuatKho (maPhieuYC, maSKU, soLuong) VALUES (?, ?, ?)")) {
+            for (Map.Entry<String, Integer> dong : conLai.entrySet()) {
+                if (dong.getValue() > 0) {
+                    s.setString(1, maYC);
+                    s.setString(2, dong.getKey());
+                    s.setInt(3, dong.getValue());
+                    s.addBatch();
+                }
+            }
+            s.executeBatch();
+        }
+        new NhatKy_Dao().ghi(c, tenDangNhap, "Tạo yêu cầu xuất từ báo giá", maYC, null,
+                maPhieu + " — Bản " + ban.phienBan());
+        return maYC;
     }
 
     public String getThongTinXe(String maPhieuTNSC) throws SQLException {
@@ -224,7 +301,9 @@ public class PhieuYeuCauXuatKho_Dao {
 
                 String maPhieu = phieu.getPhieu().getMaPhieuTNSC();
                 kiemTraPhieuDuocXuat(c, maPhieu);
-                kiemTraSoLuongBaoGia(c, maPhieu, chiTietList);
+                if (BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua WHERE maPhieuTNSC = ? AND canBaoGia = 1", maPhieu)) {
+                    throw new SQLException("Yêu cầu vật tư của phiếu này được tạo tự động từ báo giá đã chốt.");
+                }
                 psPhieu.setString(1, phieu.getMaPhieuYC());
                 psPhieu.setTimestamp(2, Timestamp.valueOf(phieu.getNgayYeuCau()));
                 if (phieu.getNgayXuat() != null) {
@@ -347,31 +426,13 @@ public class PhieuYeuCauXuatKho_Dao {
         }
     }
 
-    private static void kiemTraSoLuongBaoGia(Connection c, String maPhieu, List<ChiTietYeuCauXuatKho> chiTiet)
-            throws SQLException {
-        if (!BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua WHERE maPhieuTNSC = ? AND canBaoGia = 1", maPhieu)) {
-            return;
-        }
-        java.util.Map<String, Integer> conLai = docSoLuongConBaoGia(c, maPhieu);
-        for (ChiTietYeuCauXuatKho x : chiTiet) {
-            String maSKU = x.getPhuTung().getMaSKU();
-            if (x.getSoLuong() > conLai.getOrDefault(maSKU, 0)) {
-                throw new SQLException(maSKU + " không có trong báo giá hoặc vượt số lượng được phép xuất.");
-            }
-        }
-    }
-
-    public java.util.Map<String, Integer> docSoLuongConBaoGia(String maPhieu) throws SQLException {
-        try (Connection c = ConnectDB.getConnection()) {
-            return docSoLuongConBaoGia(c, maPhieu);
-        }
-    }
-
-    private static java.util.Map<String, Integer> docSoLuongConBaoGia(Connection c, String maPhieu) throws SQLException {
-        String sql = "SELECT d.maHangMuc, d.soLuong - COALESCE((SELECT SUM(CAST(x.soLuong AS BIGINT)) FROM ChiTietYeuCauXuatKho x "
+    private static Map<String, Integer> docSoLuongConBaoGia(Connection c, String maPhieu) throws SQLException {
+        String sql = "SELECT d.maHangMuc, d.soLuong - COALESCE(t.soLuongSuDung, 0) "
+                + "- COALESCE((SELECT SUM(CAST(x.soLuong AS BIGINT)) FROM ChiTietYeuCauXuatKho x "
                 + "JOIN PhieuYeuCauXuatKho y ON y.maPhieuYC = x.maPhieuYC WHERE y.maPhieuTNSC = b.maPhieuTNSC "
-                + "AND y.trangThai <> N'Từ chối' AND x.maSKU = d.maHangMuc), 0) "
+                + "AND y.trangThai = N'Chờ xuất' AND x.maSKU = d.maHangMuc), 0) "
                 + "FROM BaoGiaSuaChua b JOIN ChiTietBaoGia d ON d.maPhieuTNSC = b.maPhieuTNSC AND d.phienBan = b.phienBan "
+                + "LEFT JOIN ChiTietSuaChua_PhuTung t ON t.maPhieuTNSC = b.maPhieuTNSC AND t.maSKU = d.maHangMuc "
                 + "WHERE b.maPhieuTNSC = ? AND b.trangThai = 'DA_CHOT' AND d.loai = 'P'";
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setString(1, maPhieu);
@@ -394,7 +455,9 @@ public class PhieuYeuCauXuatKho_Dao {
         String sql = "SELECT x.maSKU, x.soLuong, d.donGia FROM ChiTietYeuCauXuatKho x "
                 + "JOIN BaoGiaSuaChua b ON b.maPhieuTNSC = ? AND b.trangThai = 'DA_CHOT' "
                 + "JOIN ChiTietBaoGia d ON d.maPhieuTNSC = b.maPhieuTNSC AND d.phienBan = b.phienBan AND d.loai = 'P' "
-                + "AND d.maHangMuc = x.maSKU WHERE x.maPhieuYC = ?";
+                + "AND d.maHangMuc = x.maSKU LEFT JOIN ChiTietSuaChua_PhuTung t "
+                + "ON t.maPhieuTNSC = b.maPhieuTNSC AND t.maSKU = x.maSKU "
+                + "WHERE x.maPhieuYC = ? AND x.soLuong <= d.soLuong - COALESCE(t.soLuongSuDung, 0)";
         java.util.Map<String, Integer> soLuong = new java.util.HashMap<>();
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setString(1, maPhieu);
@@ -419,8 +482,8 @@ public class PhieuYeuCauXuatKho_Dao {
 
     /** Trả về false khi yêu cầu không còn chờ xuất. */
     public boolean tuChoiYeuCau(String maPhieuYC, String maNVThuKho, String tenDangNhap,
-            Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
-        String sql = "UPDATE PhieuYeuCauXuatKho SET trangThai = N'Từ chối', maNV_ThuKho = ? "
+            String lyDo, Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
+        String sql = "UPDATE PhieuYeuCauXuatKho SET trangThai = N'Từ chối', maNV_ThuKho = ?, lyDoTuChoi = ? "
                 + "WHERE maPhieuYC = ? AND trangThai = N'Chờ xuất'";
         try (Connection c = ConnectDB.getConnection()) {
             c.setAutoCommit(false);
@@ -437,13 +500,14 @@ public class PhieuYeuCauXuatKho_Dao {
                 }
                 PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieu);
                 ps.setString(1, maNVThuKho);
-                ps.setString(2, maPhieuYC);
+                ps.setNString(2, lyDo);
+                ps.setString(3, maPhieuYC);
                 if (ps.executeUpdate() != 1) {
                     c.rollback();
                     return false;
                 }
                 capNhatSauXuatKho(c, maPhieu, trangThaiSauKiemTra);
-                new NhatKy_Dao().ghi(c, tenDangNhap, "Từ chối yêu cầu xuất kho", maPhieuYC, null, null);
+                new NhatKy_Dao().ghi(c, tenDangNhap, "Từ chối yêu cầu xuất kho", maPhieuYC, null, lyDo);
                 c.commit();
                 return true;
             } catch (SQLException | RuntimeException ex) {

@@ -143,3 +143,5 @@ Hệ thống được thiết kế phục vụ người dùng nội bộ của g
 3. Sao chép `database.properties.example` thành `database.properties` ở thư mục gốc dự án và điền cùng mật khẩu đó. Tệp này không đưa lên git.
 
 Với CSDL `GaraAUTORA` đã có dữ liệu, chạy [CapNhatBaoGiaSuaChua.sql](database/CapNhatBaoGiaSuaChua.sql) bằng tài khoản quản trị ngay trong CSDL ứng dụng. Phiếu chưa sửa và chưa có yêu cầu xuất kho đang xử lý sẽ chuyển sang luồng báo giá. Phiếu đang sửa hoặc đã phát sinh giao dịch tiếp tục theo luồng cũ.
+
+Sau đó chạy [CapNhatXuatKhoTheoBaoGia.sql](database/CapNhatXuatKhoTheoBaoGia.sql). Khi khách chốt báo giá có phụ tùng, ứng dụng tự tạo yêu cầu chờ xuất. Thủ kho duyệt đủ số lượng đã chốt trước khi KTV bắt đầu sửa. Với yêu cầu bị từ chối, thủ kho dùng **Gửi lại theo báo giá** để yêu cầu phần còn thiếu sau khi trừ số đã xuất và số đang chờ xuất.

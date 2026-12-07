@@ -74,6 +74,10 @@ final class BaoGiaSuaChuaController {
         if (chon == 0 || chon == 1) {
             dao.ghiNhanPhanHoi(maPhieu, ban.phienBan(), chon == 0, nguoiDung.getMaNV(),
                     nguoiDung.getTenDangNhap(), ghiChu);
+            if (chon == 0 && ban.dong().stream().anyMatch(BaoGiaSuaChua.Dong::phuTung)) {
+                JOptionPane.showMessageDialog(cha, "Đã chốt báo giá và chuyển yêu cầu phụ tùng sang kho.",
+                        "Phiếu báo giá", JOptionPane.INFORMATION_MESSAGE);
+            }
         }
     }
 

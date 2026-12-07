@@ -71,6 +71,7 @@ public class QLDuyetXuatKho extends JPanel {
 
     private final JLabel lblGhiChuTruTon = UIComponents.label("Tồn kho sẽ được trừ ngay khi xác nhận xuất kho.", UIConstants.FONT_CAPTION.deriveFont(12f), UIConstants.TEXT_MUTED);
     private final JButton btnTuChoi = new NutVienDo("Từ chối");
+    private final JButton btnGuiLai = new NutVienDo("Gửi lại theo báo giá");
     private final JButton btnXacNhanXuat = UIComponents.nutChinh("Xác nhận xuất kho", UIConstants.ROLE_MANAGER);
 
     public QLDuyetXuatKho() {
@@ -178,7 +179,11 @@ public class QLDuyetXuatKho extends JPanel {
         pnlChiTiet.them(lblGhiChuTruTon, 12);
 
         JPanel pnlActions = UIComponents.trong(new BorderLayout());
-        pnlActions.add(btnTuChoi, BorderLayout.WEST);
+        JPanel trai = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        trai.add(btnTuChoi);
+        trai.add(btnGuiLai);
+        btnGuiLai.setVisible(false);
+        pnlActions.add(trai, BorderLayout.WEST);
         pnlActions.add(btnXacNhanXuat, BorderLayout.EAST);
         pnlChiTiet.them(pnlActions, 14);
 
@@ -388,6 +393,7 @@ public class QLDuyetXuatKho extends JPanel {
     public JTable getTblKiemTraTon() { return tblKiemTraTon; }
     public JPanel getPnlHopLoiTonKho() { return pnlHopLoiTonKho; }
     public JButton getBtnTuChoi() { return btnTuChoi; }
+    public JButton getBtnGuiLai() { return btnGuiLai; }
     public JButton getBtnXacNhanXuat() { return btnXacNhanXuat; }
 
     public static void main(String[] args) {

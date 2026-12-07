@@ -173,6 +173,10 @@ public class TienDoSuaChua_Dao {
                                 + "AND p.canBaoGia = 1 AND " + BaoGiaSuaChua_Dao.CHUA_CHOT, maPhieuTNSC)) {
                     throw new IllegalArgumentException("Chỉ bắt đầu sửa sau khi khách đã chốt báo giá.");
                 }
+                if (!entity.DichVu.MA_KIEM_TRA_TONG_QUAT.equalsIgnoreCase(maDichVu)
+                        && BaoGiaSuaChua_Dao.conThieuPhuTung(c, maPhieuTNSC)) {
+                    throw new IllegalArgumentException("Chỉ cập nhật hạng mục sửa sau khi thủ kho xuất đủ phụ tùng đã chốt.");
+                }
                 psDV.setString(1, trangThaiHangMucMoi.getText());
                 psDV.setString(2, maPhieuTNSC);
                 psDV.setString(3, maDichVu);
@@ -217,9 +221,7 @@ public class TienDoSuaChua_Dao {
         BaoGiaSuaChua_Dao.napTrangThai(c, phieu);
         phieu.setDanhSachDichVu(findDichVuByPhieu(c, phieu));
         TrangThaiPhieu trangThai = tinhTrangThai.apply(phieu, coYeuCauPhuTungCho(c, maPhieu)
-                || phieu.isDaChotBaoGia() && phieu.getDanhSachDichVu().stream()
-                        .allMatch(d -> d.getTrangThaiTienDo() == TrangThaiTienDo.HOAN_THANH)
-                        && BaoGiaSuaChua_Dao.conThieuPhuTung(c, maPhieu));
+                || phieu.isDaChotBaoGia() && BaoGiaSuaChua_Dao.conThieuPhuTung(c, maPhieu));
         try (PreparedStatement ps = c.prepareStatement(
                 "UPDATE PhieuTiepNhanVaSuaChua SET trangThai = ? WHERE maPhieuTNSC = ?")) {
             ps.setString(1, trangThai.getText());

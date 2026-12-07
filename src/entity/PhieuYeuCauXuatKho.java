@@ -4,6 +4,13 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 public class PhieuYeuCauXuatKho {
+    private Integer phienBanBaoGia;
+    private String lyDoTuChoi;
+
+    public Integer getPhienBanBaoGia() { return phienBanBaoGia; }
+    public void setPhienBanBaoGia(Integer phienBanBaoGia) { this.phienBanBaoGia = phienBanBaoGia; }
+    public String getLyDoTuChoi() { return lyDoTuChoi; }
+    public void setLyDoTuChoi(String lyDoTuChoi) { this.lyDoTuChoi = lyDoTuChoi; }
     private String maPhieuYC;
     private LocalDateTime ngayYeuCau;
     private LocalDateTime ngayXuat;

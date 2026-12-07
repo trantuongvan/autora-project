@@ -46,8 +46,6 @@ public class QLTienDoSuaChuaController {
 
     private final List<ChiTietYeuCauXuatKho> danhSachPhuTungYeuCau = new ArrayList<>();
     private final List<JTextField> danhSachOInputSoLuong = new ArrayList<>();
-    private entity.BaoGiaSuaChua baoGiaXuat;
-    private java.util.Map<String, Integer> soLuongConBaoGia = java.util.Map.of();
 
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DecimalFormat KM_FMT = new DecimalFormat("#,###");
@@ -315,12 +313,14 @@ public class QLTienDoSuaChuaController {
         }
         boolean choChot = NghiepVuPhieu.choKhachChot(p);
         boolean deXuat = choChot && duocDeXuatPhuTung(p, kiemTra);
-        view.getBtnMoYeuCauPhuTung().setText(choChot ? "Đề xuất phụ tùng" : "Yêu cầu phụ tùng");
+        boolean choKho = p.isDaChotBaoGia() && p.getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG;
+        view.getBtnMoYeuCauPhuTung().setText(choChot ? "Đề xuất phụ tùng"
+                : (p.isCanBaoGia() ? "Xem yêu cầu xuất kho" : "Yêu cầu phụ tùng"));
         view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan
-                && (deXuat || !choChot && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH));
+                && (deXuat || p.isDaChotBaoGia() || !p.isCanBaoGia() && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH));
         hienBuocKiemTra(p, kiemTra, daThanhToan);
         view.getBtnCapNhatHangMuc().setVisible(!daThanhToan && !hangMucSuaHienThi.isEmpty()
-                && !choChot && !NghiepVuPhieu.dangChoKiemTra(p));
+                && !choChot && !choKho && !NghiepVuPhieu.dangChoKiemTra(p));
         view.getBtnCapNhatHangMuc().setEnabled(false);
     }
 
@@ -465,6 +465,10 @@ public class QLTienDoSuaChuaController {
     }
 
     private void xuLyDoiTrangThaiHangMuc(ChiTietSuaChua_DichVu ct) {
+        if (phieuDangChon.isDaChotBaoGia() && phieuDangChon.getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG) {
+            hienLoiTrangThai("Chờ thủ kho xuất đủ phụ tùng đã chốt rồi mới cập nhật hạng mục sửa.");
+            return;
+        }
         if (NghiepVuPhieu.choKhachChot(phieuDangChon)) {
             hienLoiTrangThai("Chỉ bắt đầu sửa sau khi khách đã chốt báo giá.");
             return;
@@ -557,10 +561,8 @@ public class QLTienDoSuaChuaController {
         }
         try {
             String maPhieu = phieuDangChon.getMaPhieuTNSC();
-            baoGiaXuat = new dao.BaoGiaSuaChua_Dao().timDaChot(maPhieu);
-            soLuongConBaoGia = baoGiaXuat == null ? java.util.Map.of() : yeuCauDao.docSoLuongConBaoGia(maPhieu);
-            if (baoGiaXuat != null && soLuongConBaoGia.values().stream().noneMatch(sl -> sl > 0)) {
-                hienLoiTrangThai("Báo giá không còn phụ tùng cần yêu cầu xuất.");
+            if (phieuDangChon.isCanBaoGia()) {
+                xemYeuCauXuatKho(maPhieu);
                 return;
             }
             view.getTxtMaYeuCau().setText(yeuCauDao.nextId());
@@ -581,12 +583,31 @@ public class QLTienDoSuaChuaController {
         view.getTxtNgayYeuCau().setText(LocalDateTime.now().format(DT_FMT));
         view.getBadgeTrangThaiYC().set("Chờ xuất", UIConstants.STATUS_WARNING);
 
-        // KTV chọn phụ tùng cần xuất; DAO đối chiếu mã và số lượng với báo giá đã chốt.
+        // Phiếu cũ chưa đi qua báo giá dùng màn hình yêu cầu thủ công.
         danhSachPhuTungYeuCau.clear();
 
         UIComponents.showError(view.getLblLoiSoLuongPT(), null);
         veDanhSachPhuTungYeuCau();
         view.hienThiManHinh(QLTienDoSuaChua.CARD_YEU_CAU_PT);
+    }
+
+    private void xemYeuCauXuatKho(String maPhieu) throws SQLException {
+        DefaultTableModel model = UIComponents.modelKhongSua("Mã yêu cầu", "Trạng thái", "Phụ tùng", "Lý do từ chối");
+        for (PhieuYeuCauXuatKho yc : yeuCauDao.searchYeuCauThongMinh(maPhieu, null)) {
+            if (maPhieu.equals(yc.getPhieu().getMaPhieuTNSC())) {
+                model.addRow(new Object[]{yc.getMaPhieuYC(), yc.getTrangThai(),
+                        yeuCauDao.getTomTatPhuTungYeuCau(yc.getMaPhieuYC()), yc.getLyDoTuChoi()});
+            }
+        }
+        if (model.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(view, "Phiếu chưa có yêu cầu xuất kho.", "Yêu cầu xuất kho", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JTable bang = new JTable(model);
+        UIComponents.datDoRong(bang, 95, 105, 250, 180);
+        JScrollPane cuon = new JScrollPane(bang);
+        cuon.setPreferredSize(new Dimension(620, 160));
+        JOptionPane.showMessageDialog(view, cuon, "Yêu cầu xuất kho — " + maPhieu, JOptionPane.PLAIN_MESSAGE);
     }
 
     private void veDanhSachPhuTungYeuCau() {
@@ -717,9 +738,6 @@ public class QLTienDoSuaChuaController {
                 if (sl <= 0) {
                     loiDong = true;
                     if (thongBaoLoi == null) thongBaoLoi = "Số lượng phải là số nguyên dương";
-                } else if (baoGiaXuat != null && sl > soLuongConBaoGia.getOrDefault(ct.getPhuTung().getMaSKU(), 0)) {
-                    loiDong = true;
-                    if (thongBaoLoi == null) thongBaoLoi = "Mã " + ct.getPhuTung().getMaSKU() + ": Vượt số lượng còn được phép xuất.";
                 } else if (sl > ct.getPhuTung().getSoLuongTon()) {
                     loiDong = true;
                     if (thongBaoLoi == null) {
@@ -744,13 +762,7 @@ public class QLTienDoSuaChuaController {
     private void moPopupChonPhuTung(String tuKhoaBanDau) {
         try {
             List<PhuTung> dsPhuTung = phuTungDao.search(tuKhoaBanDau);
-            if (baoGiaXuat != null) {
-                dsPhuTung = dsPhuTung.stream().filter(pt -> soLuongConBaoGia.getOrDefault(pt.getMaSKU(), 0) > 0).toList();
-                for (PhuTung pt : dsPhuTung) {
-                    baoGiaXuat.dong().stream().filter(d -> d.phuTung() && d.ma().equals(pt.getMaSKU())).findFirst()
-                            .ifPresent(d -> pt.setGiaBanLe(d.donGia()));
-                }
-            } else if (dsPhuTung.isEmpty()) {
+            if (dsPhuTung.isEmpty()) {
                 dsPhuTung = phuTungDao.findAll();
             }
             if (dsPhuTung.isEmpty()) {
@@ -760,7 +772,7 @@ public class QLTienDoSuaChuaController {
             }
 
             DefaultTableModel modelChon = UIComponents.modelKhongSua(
-                    "Mã SKU", "Tên phụ tùng", "Hãng", "Vị trí", "Tồn kho", baoGiaXuat == null ? "Giá bán lẻ" : "Giá đã chốt"
+                    "Mã SKU", "Tên phụ tùng", "Hãng", "Vị trí", "Tồn kho", "Giá bán lẻ"
             );
             for (PhuTung pt : dsPhuTung) {
                 modelChon.addRow(new Object[]{

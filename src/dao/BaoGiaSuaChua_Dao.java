@@ -304,7 +304,12 @@ public class BaoGiaSuaChua_Dao {
                     }
                 }
                 boolean chiKiemTra = coKiemTra && (!dongY || !coSua && ban.tongTien() == 0);
-                String trangThaiPhieu = dongY && coSua ? "Chờ sửa" : (dongY || chiKiemTra ? "Hoàn thành" : "Đã hủy");
+                if (dongY && coSua) {
+                    PhieuYeuCauXuatKho_Dao.taoTheoBaoGia(c, maPhieu, ban, tenDangNhap);
+                }
+                String trangThaiPhieu = dongY && coSua
+                        ? (conThieuPhuTung(c, maPhieu) ? "Chờ phụ tùng" : "Chờ sửa")
+                        : (dongY || chiKiemTra ? "Hoàn thành" : "Đã hủy");
                 capNhatTrangThai(c, maPhieu, trangThaiPhieu, chiKiemTra);
                 new NhatKy_Dao().ghi(c, tenDangNhap, dongY ? "Khách chốt báo giá" : "Khách từ chối báo giá", maPhieu, null,
                         "Bản " + phienBan + " — " + ghiChu);

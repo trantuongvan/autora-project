@@ -20,7 +20,12 @@ public final class NghiepVuKho {
     }
 
     public static boolean tuChoiYeuCau(String maYC, String maThuKho, String tenDangNhap) throws SQLException {
-        return new PhieuYeuCauXuatKho_Dao().tuChoiYeuCau(maYC, maThuKho, tenDangNhap, p -> NghiepVuPhieu.trangThaiTheoTienDo(p, false));
+        return tuChoiYeuCau(maYC, maThuKho, tenDangNhap, null);
+    }
+
+    public static boolean tuChoiYeuCau(String maYC, String maThuKho, String tenDangNhap, String lyDo) throws SQLException {
+        return new PhieuYeuCauXuatKho_Dao().tuChoiYeuCau(maYC, maThuKho, tenDangNhap, lyDo,
+                p -> NghiepVuPhieu.trangThaiTheoTienDo(p, false));
     }
 
     public static boolean duTon(PhuTung pt, int soLuong) {

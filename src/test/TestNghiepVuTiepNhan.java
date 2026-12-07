@@ -441,30 +441,53 @@ public class TestNghiepVuTiepNhan {
                 .anyMatch(d -> "DV0002".equals(d.ma()) && nguoiSuaMoi.equals(d.maTho())));
         thuLoi("KTV không có quyền chốt báo giá", () ->
                 bgDao.ghiNhanPhanHoi(ma, banMoi, true, nguoiSuaMoi, "ktv01", ""));
+        int tonTruoc = ptDao.findById("SKU_FLT01").getSoLuongTon();
         bgDao.ghiNhanPhanHoi(ma, banMoi, true, "NV0002", "NV0002", "Khách đồng ý tại quầy");
         var chot = bgDao.timDaChot(ma);
         dung("Báo giá ghi nhận lễ tân, thời điểm và tổng tiền",
                 "NV0002".equals(chot.maNVXacNhan()) && chot.ngayXacNhan() != null
-                && chot.tongTien() == 324000 && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_SUA);
+                && chot.tongTien() == 324000 && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG);
+        var dsYc = ycDao.searchYeuCauThongMinh(ma, TrangThaiYeuCauXuat.CHO_XUAT);
+        dung("Chốt tạo đúng một yêu cầu kho gắn phiên bản đã chốt",
+                dsYc.size() == 1 && Integer.valueOf(banMoi).equals(dsYc.get(0).getPhienBanBaoGia()));
+        String maTuDong = dsYc.get(0).getMaPhieuYC();
+        var dongTuDong = ycDao.getChiTietByMaPhieuYC(maTuDong);
+        dung("Chỉ gửi SKU và số lượng khách chốt, chưa trừ tồn",
+                dongTuDong.size() == 1 && "SKU_FLT01".equals(dongTuDong.get(0).getPhuTung().getMaSKU())
+                && dongTuDong.get(0).getSoLuong() == 1 && ptDao.findById("SKU_FLT01").getSoLuongTon() == tonTruoc);
+        thuLoi("Chốt lần hai bị chặn", () -> bgDao.ghiNhanPhanHoi(ma, banMoi, true, "NV0002", "NV0002", ""));
+        dung("Đối soát không gửi lại phiếu đang chờ xuất", ycDao.doiSoatBaoGia(ma, "NV0004") == null);
         dung("Chốt xong không đổi phân công, thêm dịch vụ hoặc hủy phiếu",
                 !chiTietDao.luuPhanCong(ma, phanCong, nguoiSuaMoi, "", "NV0001")
                 && !chiTietDao.insert(dongMoi(ma, "DV0003"), NghiepVuPhieu::trangThaiTheoTienDo)
                 && !dao.huy(ma, "NV0001"));
         thuLoi("Chốt xong không được bỏ phụ tùng", () ->
                 bgDao.boPhuTungBaoGia(ma, "SKU_FLT01", banMoi, "NV0002", "NV0002"));
-        dung("Chốt xong KTV được bắt đầu sửa",
+        thuLoi("Chốt nhưng kho chưa xuất thì KTV không được bắt đầu", () ->
                 NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA,
-                        nguoiSuaMoi, "ktv01") && dao.findById(ma).getTrangThai() == TrangThaiPhieu.DANG_SUA);
-        thuLoi("Không yêu cầu vượt số lượng báo giá", () -> ycDao.insertWithDetails(phieuYC,
-                List.of(new entity.ChiTietYeuCauXuatKho(phieuYC, ptDao.findById("SKU_FLT01"), 2)), "ktv01"));
-        dung("Xong dịch vụ nhưng còn vật tư đã chốt thì chờ phụ tùng",
-                NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.HOAN_THANH, TrangThaiTienDo.DANG_SUA,
-                        nguoiSuaMoi, "ktv01") && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG);
-        ycDao.insertWithDetails(phieuYC, dongYC, "ktv01");
-        dongYC.get(0).getPhuTung().setGiaBanLe(999000);
+                        nguoiSuaMoi, "ktv01"));
+        thuLoi("KTV không lập thêm yêu cầu cho phiếu đã chốt", () -> ycDao.insertWithDetails(phieuYC, dongYC, "ktv01"));
+        dung("Kho từ chối thì phiếu vẫn chờ phụ tùng và lưu lý do",
+                NghiepVuKho.tuChoiYeuCau(maTuDong, "NV0004", "NV0004", "Chờ nhập hàng")
+                && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG
+                && "Chờ nhập hàng".equals(ycDao.searchYeuCauThongMinh(ma, TrangThaiYeuCauXuat.TU_CHOI).get(0).getLyDoTuChoi()));
+        String maGuiLai = ycDao.doiSoatBaoGia(ma, "NV0004");
+        var dongGuiLai = ycDao.getChiTietByMaPhieuYC(maGuiLai);
+        dung("Kho có thể gửi lại đúng số lượng còn thiếu",
+                maGuiLai != null && !maGuiLai.equals(maTuDong) && dongGuiLai.get(0).getSoLuong() == 1
+                && ycDao.doiSoatBaoGia(ma, "NV0004") == null);
+        dongGuiLai.get(0).getPhuTung().setGiaBanLe(999000);
         dung("Xuất kho áp giá đã chốt",
-                NghiepVuKho.duyetXuatKho(maYC, ma, "NV0004", dongYC, "kho01")
-                && new dao.HoaDon_Dao().findPhuTung(ma).get(0).getGiaBanThucTe() == 150000);
+                NghiepVuKho.duyetXuatKho(maGuiLai, ma, "NV0004", dongGuiLai, "kho01")
+                && new dao.HoaDon_Dao().findPhuTung(ma).get(0).getGiaBanThucTe() == 150000
+                && ptDao.findById("SKU_FLT01").getSoLuongTon() == tonTruoc - 1
+                && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_SUA
+                && ycDao.doiSoatBaoGia(ma, "NV0004") == null);
+        dung("Xuất đủ thì KTV được bắt đầu và kết thúc sửa",
+                NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA,
+                        nguoiSuaMoi, "ktv01")
+                && NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.HOAN_THANH, TrangThaiTienDo.DANG_SUA,
+                        nguoiSuaMoi, "ktv01") && dao.findById(ma).getTrangThai() == TrangThaiPhieu.HOAN_THANH);
         String maHD = controller.NghiepVuHoaDon.lapHoaDon(ma, null, "VAT10",
                 HinhThucThanhToan.CHUYEN_KHOAN, null, "NV0002");
         dung("Hóa đơn giữ số tiền và thuế của báo giá", new dao.HoaDon_Dao().findById(maHD).getTongThanhToan() == chot.tongTien()
@@ -499,6 +522,15 @@ public class TestNghiepVuTiepNhan {
         trinhBaoGia(maCoDichVu, bgDao);
         thuLoi("KTV không đổi đề xuất của phiếu không qua kiểm tra khi báo giá đã trình", () ->
                 bgDao.luuPhuTungDuKien(maCoDichVu, "SKU_FLT01", 2, ktvCoDichVu, ktvCoDichVu));
+
+        PhieuTiepNhanVaSuaChua phieuKhongPhuTung = phieuMau("59A-555.55");
+        NghiepVuPhieu.tiepNhan(null, null, phieuKhongPhuTung, List.of(danhMuc.findById("DV0002")));
+        String maKhongPhuTung = phieuKhongPhuTung.getMaPhieuTNSC();
+        int banKhongPhuTung = trinhBaoGia(maKhongPhuTung, bgDao);
+        bgDao.ghiNhanPhanHoi(maKhongPhuTung, banKhongPhuTung, true, "NV0002", "NV0002", "");
+        dung("Chốt báo giá không phụ tùng thì chờ sửa và không gửi kho",
+                dao.findById(maKhongPhuTung).getTrangThai() == TrangThaiPhieu.CHO_SUA
+                && !ycDao.coYeuCauXuatKho(maKhongPhuTung));
     }
 
     private static void kiemTraSwingBaoGia() throws Exception {
