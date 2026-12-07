@@ -303,8 +303,7 @@ public class QLTienDoSuaChuaController {
                     ct.getDichVu().getTenDichVu(),
                     tenKtvDuocGiao(ct.getKyThuatVien(), maKtv),
                     ct.getTrangThaiTienDo(),
-                    choKho && ct.getTrangThaiTienDo() == TrangThaiTienDo.CHO_SUA
-                            ? TrangThaiPhieu.CHO_PHU_TUNG.getText() : ct.getTrangThaiTienDo()
+                    ct.getTrangThaiTienDo()
             });
         }
 

@@ -577,6 +577,8 @@ public class TestNghiepVuTiepNhan {
                 controller.loadDanhSachPhieu(maPhieu);
                 view.getTblHangMuc().setRowSelectionInterval(0, 0);
                 dung("Màn KTV hiển thị " + nhan, ("\u25CF " + nhan).equals(view.getBadgeTrangThaiPhieu().getText()));
+                dung("Hạng mục chưa làm vẫn hiển thị Chờ sửa, kể cả khi cả phiếu chờ kho",
+                        view.getModelHangMuc().getValueAt(0, 3) == TrangThaiTienDo.CHO_SUA);
                 dung(choKho ? "KTV chưa thể bắt đầu khi kho còn thiếu" : "KTV được cập nhật sau khi kho xuất đủ",
                         view.getBtnCapNhatHangMuc().isVisible() == !choKho
                         && view.getBtnCapNhatHangMuc().isEnabled() == !choKho);
