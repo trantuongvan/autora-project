@@ -129,10 +129,29 @@ public class BaoGiaSuaChua_Dao {
 
     public void luuPhuTungDuKien(String maPhieu, String maSKU, int soLuong, String maKtv, String tenDangNhap)
             throws SQLException {
+        luuPhuTungDuKien(maPhieu, maSKU, soLuong, maKtv, tenDangNhap, null, null);
+    }
+
+    /** Bỏ từ đúng bản đang xem. Phiên bản null là bản nháp chưa trình khách. */
+    public void boPhuTungBaoGia(String maPhieu, String maSKU, Integer phienBan, String maNV, String tenDangNhap)
+            throws SQLException {
+        luuPhuTungDuKien(maPhieu, maSKU, 0, null, tenDangNhap, maNV, phienBan);
+    }
+
+    private void luuPhuTungDuKien(String maPhieu, String maSKU, int soLuong, String maKtv, String tenDangNhap,
+            String nguoiBo, Integer phienBan) throws SQLException {
         try (Connection c = ConnectDB.getConnection()) {
             c.setAutoCommit(false);
             try {
                 khoaPhieuBaoGia(c, maPhieu);
+                if (nguoiBo != null) {
+                    kiemTraNguoiLap(c, nguoiBo);
+                    BaoGiaSuaChua ban = doc(c, maPhieu, false);
+                    Integer banCho = ban != null && ban.trangThai() == TrangThai.CHO_XAC_NHAN ? ban.phienBan() : null;
+                    if (!java.util.Objects.equals(banCho, phienBan)) {
+                        throw new IllegalArgumentException("Bản báo giá đã thay đổi. Hãy mở lại báo giá hiện tại.");
+                    }
+                }
                 if (maKtv != null && !coDong(c, "SELECT 1 FROM ChiTietSuaChua_DichVu "
                         + "WHERE maPhieuTNSC = ? AND maDichVu = 'DV0000' AND trangThaiTienDo = N'Đang sửa' AND maNV_KyThuat = ?",
                         maPhieu, maKtv)) {
@@ -144,7 +163,9 @@ public class BaoGiaSuaChua_Dao {
                 try (PreparedStatement xoa = c.prepareStatement("DELETE FROM PhuTungDuKienBaoGia WHERE maPhieuTNSC = ? AND maSKU = ?")) {
                     xoa.setString(1, maPhieu);
                     xoa.setString(2, maSKU);
-                    xoa.executeUpdate();
+                    if (xoa.executeUpdate() == 0 && nguoiBo != null) {
+                        throw new IllegalArgumentException("Phụ tùng này đã được bỏ. Hãy mở lại báo giá hiện tại.");
+                    }
                 }
                 if (soLuong > 0) {
                     try (PreparedStatement them = c.prepareStatement("INSERT INTO PhuTungDuKienBaoGia VALUES (?, ?, ?)")) {
@@ -155,7 +176,8 @@ public class BaoGiaSuaChua_Dao {
                     }
                 }
                 huyBanCho(c, maPhieu);
-                new NhatKy_Dao().ghi(c, tenDangNhap, "Sửa phụ tùng dự kiến", maPhieu, null, maSKU + ": " + soLuong);
+                new NhatKy_Dao().ghi(c, tenDangNhap, nguoiBo == null ? "Sửa phụ tùng dự kiến" : "Bỏ phụ tùng khỏi báo giá",
+                        maPhieu, null, maSKU + ": " + soLuong);
                 c.commit();
             } catch (SQLException | RuntimeException ex) {
                 c.rollback();

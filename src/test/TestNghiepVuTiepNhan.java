@@ -404,13 +404,25 @@ public class TestNghiepVuTiepNhan {
 
         dung("Lễ tân bổ sung dịch vụ khi lập báo giá",
                 chiTietDao.insert(dongMoi(ma, "DV0003"), NghiepVuPhieu::trangThaiTheoTienDo));
+        bgDao.luuPhuTungDuKien(ma, "SKU_BRK01", 1, null, "NV0002");
+        bgDao.boPhuTungBaoGia(ma, "SKU_BRK01", null, "NV0002", "NV0002");
+        dung("Bỏ một phụ tùng trong bản nháp, giữ phụ tùng còn lại",
+                bgDao.docNhap(ma).stream().filter(entity.BaoGiaSuaChua.Dong::phuTung)
+                        .map(entity.BaoGiaSuaChua.Dong::ma).toList().equals(List.of("SKU_FLT01")));
+        bgDao.luuPhuTungDuKien(ma, "SKU_BRK01", 1, null, "NV0002");
         int banCu = trinhBaoGia(ma, bgDao);
         dung("Báo giá đã trình còn chờ khách", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KHACH_XAC_NHAN);
         thuLoi("Bản đã trình vẫn chưa cho KTV sửa", () -> NghiepVuPhieu.capNhatHangMuc(ma, "DV0002",
                 TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA, nguoiSua, "ktv01"));
-        dung("Lễ tân bỏ dịch vụ khách không chọn, bản đã trình hết hiệu lực",
-                chiTietDao.delete(ma, "DV0003", NghiepVuPhieu::trangThaiTheoTienDo)
-                && bgDao.timMoiNhat(ma).trangThai() == entity.BaoGiaSuaChua.TrangThai.HET_HIEU_LUC);
+        thuLoi("Bản nháp cũ không bỏ phụ tùng khỏi bản đã trình", () ->
+                bgDao.boPhuTungBaoGia(ma, "SKU_BRK01", null, "NV0002", "NV0002"));
+        bgDao.boPhuTungBaoGia(ma, "SKU_BRK01", banCu, "NV0002", "NV0002");
+        dung("Bỏ phụ tùng khiến bản đã trình hết hiệu lực và giữ dòng trong lịch sử",
+                dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_BAO_GIA
+                && bgDao.timMoiNhat(ma).trangThai() == entity.BaoGiaSuaChua.TrangThai.HET_HIEU_LUC
+                && bgDao.timMoiNhat(ma).dong().stream().anyMatch(d -> "SKU_BRK01".equals(d.ma()))
+                && bgDao.docNhap(ma).stream().noneMatch(d -> "SKU_BRK01".equals(d.ma())));
+        dung("Lễ tân bỏ dịch vụ khách không chọn", chiTietDao.delete(ma, "DV0003", NghiepVuPhieu::trangThaiTheoTienDo));
         var phanCong = chiTietDao.findByPhieu(ma);
         String nguoiSuaMoi = "NV0005".equals(nguoiSua) ? "NV0006" : "NV0005";
         phanCong.get(1).setKyThuatVien(new NhanVien(nguoiSuaMoi));
@@ -434,6 +446,8 @@ public class TestNghiepVuTiepNhan {
                 !chiTietDao.luuPhanCong(ma, phanCong, nguoiSuaMoi, "", "NV0001")
                 && !chiTietDao.insert(dongMoi(ma, "DV0003"), NghiepVuPhieu::trangThaiTheoTienDo)
                 && !dao.huy(ma, "NV0001"));
+        thuLoi("Chốt xong không được bỏ phụ tùng", () ->
+                bgDao.boPhuTungBaoGia(ma, "SKU_FLT01", banMoi, "NV0002", "NV0002"));
         dung("Chốt xong KTV được bắt đầu sửa",
                 NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA,
                         nguoiSuaMoi, "ktv01") && dao.findById(ma).getTrangThai() == TrangThaiPhieu.DANG_SUA);
