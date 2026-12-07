@@ -1,6 +1,7 @@
 package controller;
 
 import dao.BaoGiaSuaChua_Dao;
+import dao.HoaDon_Dao;
 import dao.PhuTung_Dao;
 import entity.BaoGiaSuaChua;
 import entity.HinhThucThanhToan;
@@ -23,7 +24,7 @@ import java.util.List;
 final class BaoGiaSuaChuaController {
     private final BaoGiaSuaChua_Dao dao = new BaoGiaSuaChua_Dao();
 
-    void moBaoGia(ChiTietPhieuSuaChua view, PhieuTiepNhanVaSuaChua phieu) throws SQLException {
+    void moBaoGia(ChiTietPhieuSuaChua view, PhieuTiepNhanVaSuaChua phieu, boolean tuChonKhuyenMai) throws SQLException {
         PhienDangNhap nguoiDung = PhienDangNhap.getHienTai();
         if (nguoiDung.getVaiTro() != VaiTro.LE_TAN && nguoiDung.getVaiTro() != VaiTro.CHU_CUA_HANG) {
             throw new IllegalArgumentException("Chỉ lễ tân hoặc chủ cửa hàng được trình và xác nhận báo giá.");
@@ -46,8 +47,9 @@ final class BaoGiaSuaChuaController {
         if (thue == null) {
             throw new IllegalArgumentException("Chọn loại thuế trên màn hình trước khi trình báo giá.");
         }
-        KhuyenMai km = (KhuyenMai) view.getCboKhuyenMaiBaoGia().getSelectedItem();
         List<BaoGiaSuaChua.Dong> dong = dao.docNhap(ma);
+        KhuyenMai km = tuChonKhuyenMai ? (KhuyenMai) view.getCboKhuyenMaiBaoGia().getSelectedItem()
+                : khuyenMaiTotNhat(new HoaDon_Dao().findKhuyenMaiHopLe(), dong);
         HoaDon tien = tinhTien(phieu, dong, km, thue);
         BaoGiaSuaChuaDialog panel = new BaoGiaSuaChuaDialog(thongTin + "   •   Bản xem trước", dong);
         panel.hienTong(tien.getTongTienCong(), tien.getTongTienPhuTung(), tien.getTongTienGiam(),
@@ -61,9 +63,19 @@ final class BaoGiaSuaChuaController {
     }
 
     private static HoaDon tinhTien(PhieuTiepNhanVaSuaChua phieu, List<BaoGiaSuaChua.Dong> dong, KhuyenMai km, Thue thue) {
-        double cong = dong.stream().filter(d -> !d.phuTung()).mapToDouble(BaoGiaSuaChua.Dong::donGia).sum();
-        double phuTung = dong.stream().filter(BaoGiaSuaChua.Dong::phuTung).mapToDouble(d -> d.soLuong() * d.donGia()).sum();
-        return NghiepVuHoaDon.tinhHoaDon(phieu, km, thue, HinhThucThanhToan.TIEN_MAT, cong, phuTung);
+        return NghiepVuHoaDon.tinhHoaDon(phieu, km, thue, HinhThucThanhToan.TIEN_MAT, tienCong(dong), tienPhuTung(dong));
+    }
+
+    static KhuyenMai khuyenMaiTotNhat(List<KhuyenMai> hopLe, List<BaoGiaSuaChua.Dong> dong) {
+        return NghiepVuHoaDon.khuyenMaiTotNhat(hopLe, tienCong(dong), tienPhuTung(dong));
+    }
+
+    private static double tienCong(List<BaoGiaSuaChua.Dong> dong) {
+        return dong.stream().filter(d -> !d.phuTung()).mapToDouble(BaoGiaSuaChua.Dong::donGia).sum();
+    }
+
+    private static double tienPhuTung(List<BaoGiaSuaChua.Dong> dong) {
+        return dong.stream().filter(BaoGiaSuaChua.Dong::phuTung).mapToDouble(d -> d.soLuong() * d.donGia()).sum();
     }
 
     private void xacNhan(Component cha, String thongTin, String maPhieu, BaoGiaSuaChua ban, PhienDangNhap nguoiDung,
@@ -95,7 +107,12 @@ final class BaoGiaSuaChuaController {
     }
 
 
-    void deXuatPhuTung(Component cha, String maPhieu) throws SQLException {
+    List<BaoGiaSuaChua.Dong> docPhuTungDuKien(String maPhieu) throws SQLException {
+        return dao.docNhap(maPhieu).stream().filter(BaoGiaSuaChua.Dong::phuTung).toList();
+    }
+
+    /** Nội dung xác nhận sau khi lưu, hoặc null nếu người dùng đóng hộp thoại. */
+    String deXuatPhuTung(Component cha, String maPhieu) throws SQLException {
         PhienDangNhap nd = PhienDangNhap.getHienTai();
         if (nd.getVaiTro() != VaiTro.KY_THUAT_VIEN) {
             throw new IllegalArgumentException("Chỉ kỹ thuật viên được đề xuất phụ tùng.");
@@ -104,10 +121,10 @@ final class BaoGiaSuaChuaController {
         JComboBox<PhuTung> chon = new JComboBox<>(ds.toArray(PhuTung[]::new));
         JLabel dangCo = new JLabel();
         JSpinner soLuong = new JSpinner(new SpinnerNumberModel(1, 0, Integer.MAX_VALUE, 1));
-        List<BaoGiaSuaChua.Dong> nhap = dao.docNhap(maPhieu);
+        List<BaoGiaSuaChua.Dong> nhap = docPhuTungDuKien(maPhieu);
         Runnable hienSL = () -> {
             PhuTung pt = (PhuTung) chon.getSelectedItem();
-            int sl = pt == null ? 0 : nhap.stream().filter(d -> d.phuTung() && d.ma().equals(pt.getMaSKU()))
+            int sl = pt == null ? 0 : nhap.stream().filter(d -> d.ma().equals(pt.getMaSKU()))
                     .mapToInt(BaoGiaSuaChua.Dong::soLuong).findFirst().orElse(0);
             dangCo.setText("Đang đề xuất " + sl + "   •   Nhập 0 để bỏ phụ tùng");
             soLuong.setValue(Math.max(1, sl));
@@ -117,14 +134,17 @@ final class BaoGiaSuaChuaController {
         Object[] form = {"Phụ tùng", chon, dangCo, "Số lượng dự kiến", soLuong};
         if (JOptionPane.showConfirmDialog(cha, form, "Phụ tùng dự kiến", JOptionPane.OK_CANCEL_OPTION)
                 != JOptionPane.OK_OPTION || chon.getSelectedItem() == null) {
-            return;
+            return null;
         }
         try {
             soLuong.commitEdit();
         } catch (java.text.ParseException ex) {
             throw new IllegalArgumentException("Số lượng phụ tùng không hợp lệ.");
         }
-        dao.luuPhuTungDuKien(maPhieu, ((PhuTung) chon.getSelectedItem()).getMaSKU(), (Integer) soLuong.getValue(),
-                nd.getMaNV(), nd.getTenDangNhap());
+        PhuTung phuTung = (PhuTung) chon.getSelectedItem();
+        int sl = (Integer) soLuong.getValue();
+        dao.luuPhuTungDuKien(maPhieu, phuTung.getMaSKU(), sl, nd.getMaNV(), nd.getTenDangNhap());
+        return sl == 0 ? "Đã bỏ " + phuTung.getMaSKU() + " khỏi đề xuất."
+                : "Đã lưu đề xuất " + phuTung.getMaSKU() + " × " + sl + ".";
     }
 }

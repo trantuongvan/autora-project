@@ -36,6 +36,7 @@ public class QLTienDoSuaChuaController {
     private final PhieuTiepNhanVaSuaChua_Dao phieuDao;
     private final PhuTung_Dao phuTungDao;
     private final PhieuYeuCauXuatKho_Dao yeuCauDao;
+    private final BaoGiaSuaChuaController baoGiaController = new BaoGiaSuaChuaController();
 
     private NhanVien kyThuatVienHienTai;
     private String tabTrangThaiDangChon = "Chưa xong";
@@ -250,6 +251,7 @@ public class QLTienDoSuaChuaController {
         view.getModelHangMuc().setRowCount(0);
         view.getBtnCapNhatHangMuc().setVisible(false);
         view.getPnlHopLoiTrangThai().setVisible(false);
+        view.anPhuTungDeXuat();
 
         if (p == null) {
             view.getLblMaPhieuChiTiet().setText("Chưa chọn phiếu");
@@ -321,10 +323,21 @@ public class QLTienDoSuaChuaController {
                 : (p.isCanBaoGia() ? "Xem yêu cầu xuất kho" : "Yêu cầu phụ tùng"));
         view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan
                 && (deXuat || p.isDaChotBaoGia() || !p.isCanBaoGia() && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH));
+        if (choChot && p.getTrangThai() != TrangThaiPhieu.DA_HUY) {
+            taiPhuTungDeXuat(p.getMaPhieuTNSC());
+        }
         hienBuocKiemTra(p, kiemTra, daThanhToan);
         view.getBtnCapNhatHangMuc().setVisible(!daThanhToan && !hangMucSuaHienThi.isEmpty()
                 && !choChot && !choKho && !NghiepVuPhieu.dangChoKiemTra(p));
         view.getBtnCapNhatHangMuc().setEnabled(false);
+    }
+
+    private void taiPhuTungDeXuat(String maPhieu) {
+        try {
+            view.hienPhuTungDeXuat(baoGiaController.docPhuTungDuKien(maPhieu), null);
+        } catch (SQLException ex) {
+            view.hienPhuTungDeXuat(List.of(), "Không tải được phụ tùng đề xuất. Hãy làm mới phiếu.");
+        }
     }
 
     private boolean duocDeXuatPhuTung(PhieuTiepNhanVaSuaChua phieu, ChiTietSuaChua_DichVu kiemTra) {
@@ -555,8 +568,15 @@ public class QLTienDoSuaChuaController {
         }
 
         if (NghiepVuPhieu.choKhachChot(phieuDangChon)) {
+            String maPhieu = phieuDangChon.getMaPhieuTNSC();
+            view.hienKetQuaDeXuat(null);
+            view.getPnlHopLoiTrangThai().setVisible(false);
             try {
-                new BaoGiaSuaChuaController().deXuatPhuTung(view, phieuDangChon.getMaPhieuTNSC());
+                String thongBao = baoGiaController.deXuatPhuTung(view, maPhieu);
+                if (thongBao != null && phieuDangChon != null && maPhieu.equals(phieuDangChon.getMaPhieuTNSC())) {
+                    view.hienKetQuaDeXuat(thongBao);
+                    taiPhuTungDeXuat(maPhieu);
+                }
             } catch (SQLException | IllegalArgumentException ex) {
                 hienLoiTrangThai(ex.getMessage());
             }

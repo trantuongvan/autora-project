@@ -1,6 +1,7 @@
 package gui;
 
 import controller.QLTienDoSuaChuaController;
+import entity.BaoGiaSuaChua;
 import entity.PhieuTiepNhanVaSuaChua;
 import entity.TrangThaiPhieu;
 import entity.TrangThaiTienDo;
@@ -17,6 +18,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.List;
 
 /**
  * Màn hình 2 & 3: Quản lý tiến độ sửa chữa & Lập phiếu yêu cầu phụ tùng.
@@ -83,6 +85,12 @@ public class QLTienDoSuaChua extends JPanel {
     );
 
     private final JButton btnMoYeuCauPhuTung = new NutVienMau("Yêu cầu phụ tùng", UIConstants.ROLE_RECEPTION);
+    private final JLabel lblKetQuaDeXuat = UIComponents.label("", UIConstants.FONT_BODY, UIConstants.TEXT_DARK);
+    private final JPanel pnlPhuTungDeXuat = UIComponents.trong(new BorderLayout(0, 6));
+    private final JLabel lblPhuTungDeXuat = UIComponents.label("", UIConstants.FONT_FORM_LABEL, UIConstants.TEXT_DARK);
+    private final DefaultTableModel modelPhuTungDeXuat = UIComponents.modelKhongSua("Mã SKU", "Phụ tùng", "Số lượng");
+    private final JTable tblPhuTungDeXuat = new JTable(modelPhuTungDeXuat);
+    private final JScrollPane spPhuTungDeXuat = UIComponents.cuonBang(tblPhuTungDeXuat);
     private final JButton btnThemHangMuc = UIComponents.nutPhu("+ Thêm hạng mục sửa");
     private final JButton btnKiemTra = UIComponents.nutChinh("Bắt đầu kiểm tra", UIConstants.PRIMARY);
     private final JPanel pnlKiemTra = UIComponents.trong(new BorderLayout(8, 10));
@@ -394,10 +402,18 @@ public class QLTienDoSuaChua extends JPanel {
         pnlHopLoiTrangThai.setVisible(false);
         pnlChiTiet.them(pnlHopLoiTrangThai, 10);
 
-        // 7. Hai nút hành động dưới cùng
-        JPanel pnlActions = UIComponents.trong(new BorderLayout());
+        JPanel pnlActions = UIComponents.trong(new BorderLayout(0, 6));
+        lblKetQuaDeXuat.setVisible(false);
+        pnlActions.add(lblKetQuaDeXuat, BorderLayout.NORTH);
         pnlActions.add(btnMoYeuCauPhuTung, BorderLayout.WEST);
         pnlChiTiet.them(pnlActions, 18);
+
+        UIComponents.styleTable(tblPhuTungDeXuat);
+        UIComponents.datDoRong(tblPhuTungDeXuat, 140, 270, 85);
+        pnlPhuTungDeXuat.add(lblPhuTungDeXuat, BorderLayout.NORTH);
+        pnlPhuTungDeXuat.add(spPhuTungDeXuat, BorderLayout.CENTER);
+        pnlPhuTungDeXuat.setVisible(false);
+        pnlChiTiet.them(pnlPhuTungDeXuat, 10);
 
         pnlChiTiet.ketThuc();
         cardPhai.add(pnlChiTiet, BorderLayout.CENTER);
@@ -849,6 +865,28 @@ public class QLTienDoSuaChua extends JPanel {
     public void hienHangMucSua(boolean coHangMuc) {
         spHangMuc.setVisible(coHangMuc);
         lblChuaCoHangMucSua.setVisible(!coHangMuc);
+    }
+
+    public void hienPhuTungDeXuat(List<BaoGiaSuaChua.Dong> dong, String loiTai) {
+        modelPhuTungDeXuat.setRowCount(0);
+        for (BaoGiaSuaChua.Dong pt : dong) {
+            modelPhuTungDeXuat.addRow(new Object[]{pt.ma(), pt.ten(), pt.soLuong()});
+        }
+        lblPhuTungDeXuat.setText(loiTai != null ? loiTai
+                : dong.isEmpty() ? "Chưa có phụ tùng đề xuất." : "Phụ tùng đã đề xuất (" + dong.size() + ")");
+        spPhuTungDeXuat.setVisible(!dong.isEmpty());
+        UIComponents.canChieuCaoBang(tblPhuTungDeXuat, 1, 4);
+        pnlPhuTungDeXuat.setVisible(true);
+    }
+
+    public void anPhuTungDeXuat() {
+        hienKetQuaDeXuat(null);
+        pnlPhuTungDeXuat.setVisible(false);
+    }
+
+    public void hienKetQuaDeXuat(String thongBao) {
+        lblKetQuaDeXuat.setText(thongBao);
+        lblKetQuaDeXuat.setVisible(thongBao != null);
     }
 
     public void hienTienDoSua(String text) {
