@@ -141,24 +141,28 @@ public class TrangChuLeTanController {
             TrangThaiPhieu trangThai = p.getTrangThai();
             boolean ready = trangThai == TrangThaiPhieu.HOAN_THANH && NghiepVuPhieu.duDieuKienBanGiao(p);
             String status = switch (trangThai) {
-                case CHO_KIEM_TRA -> "Chờ tiếp nhận";
                 case DANG_SUA -> trangThai.getText() + " • " + NghiepVuPhieu.phanTramHoanTat(p) + "%";
                 case HOAN_THANH -> ready ? "Chờ bàn giao" : "Chờ xử lý hóa đơn";
                 default -> trangThai.getText();
             };
 
+            // Thao tác theo bước tiếp theo của phiếu; cột cuối (ẩn) là mã cần mở: phiếu, hoặc hóa đơn khi thu tiền.
             String action;
+            String maMo = p.getMaPhieuTNSC();
             if (ready) {
-                action = "Bàn giao →";
+                action = TrangChuLeTan.BAN_GIAO;
             } else if (trangThai == TrangThaiPhieu.CHO_BAO_GIA || trangThai == TrangThaiPhieu.CHO_KHACH_XAC_NHAN) {
-                action = "Báo giá →";
-            } else if (trangThai == TrangThaiPhieu.CHO_KIEM_TRA) {
-                action = "Hồ sơ xe";
+                action = TrangChuLeTan.BAO_GIA;
+            } else if (trangThai == TrangThaiPhieu.HOAN_THANH && !p.isChiKiemTra() && p.getHoaDon() == null) {
+                action = TrangChuLeTan.LAP_HOA_DON;
+            } else if (trangThai == TrangThaiPhieu.HOAN_THANH && p.getHoaDon() != null) {
+                action = TrangChuLeTan.THU_TIEN;
+                maMo = p.getHoaDon().getMaHD();
             } else {
-                action = "Xem phiếu";
+                action = TrangChuLeTan.XEM_PHIEU;
             }
             rows.add(new Object[]{p.getMaPhieuTNSC(), p.getXe().getBienSo(),
-                p.getXe().getKhachHang().getHoTen(), p.getTenXe(), status, action});
+                p.getXe().getKhachHang().getHoTen(), p.getTenXe(), status, action, maMo});
         }
         return rows;
     }

@@ -3,6 +3,7 @@ package controller;
 import com.itextpdf.text.DocumentException;
 import dao.BaoGiaSuaChua_Dao;
 import dao.HoaDon_Dao;
+import dao.KhuyenMai_Dao;
 import entity.BaoGiaSuaChua;
 import dao.Thue_Dao;
 import entity.ChiTietSuaChua_DichVu;
@@ -81,6 +82,8 @@ public class ChiTietHoaDonController {
     private static final class DuLieu {
         HoaDon hoaDon;
         BaoGiaSuaChua baoGia;
+        /** Khuyến mãi đầy đủ (có tên) của báo giá đã chốt; null khi báo giá không có khuyến mãi. */
+        KhuyenMai khuyenMaiBaoGia;
         PhieuTiepNhanVaSuaChua phieu;
         List<ChiTietSuaChua_DichVu> dichVu;
         List<ChiTietSuaChua_PhuTung> phuTung;
@@ -119,6 +122,8 @@ public class ChiTietHoaDonController {
                     if (d.baoGia == null) {
                         d.khuyenMai = dao.findKhuyenMaiHopLe();
                         d.thue = new Thue_Dao().findAll();
+                    } else if (d.baoGia.maKM() != null) {
+                        d.khuyenMaiBaoGia = new KhuyenMai_Dao().findById(d.baoGia.maKM());
                     }
                     d.maDuDoan = dao.duDoanMaHD();
                 }
@@ -222,7 +227,8 @@ public class ChiTietHoaDonController {
         } else {
             view.getCboThue().addItem(baoGia.thue());
             if (baoGia.maKM() != null) {
-                KhuyenMai km = new KhuyenMai(baoGia.maKM());
+                // Lấy khuyến mãi đầy đủ để ô hiện cả tên; chỉ còn mã khi khuyến mãi đã bị xóa khỏi danh mục.
+                KhuyenMai km = d.khuyenMaiBaoGia != null ? d.khuyenMaiBaoGia : new KhuyenMai(baoGia.maKM());
                 view.getCboKhuyenMai().addItem(km);
                 view.getCboKhuyenMai().setSelectedItem(km);
             }

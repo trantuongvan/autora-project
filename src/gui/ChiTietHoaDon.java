@@ -200,7 +200,8 @@ public class ChiTietHoaDon extends JPanel {
             @Override
             public Component getListCellRendererComponent(JList<?> ds, Object v, int i, boolean chon, boolean focus) {
                 KhuyenMai km = (KhuyenMai) v;
-                String chu = km == null ? "Không áp dụng" : km.getMaKM() + " — " + km.getTenChuongTrinh();
+                String chu = km == null ? "Không áp dụng"
+                        : km.getTenChuongTrinh() == null ? km.getMaKM() : km.getMaKM() + " — " + km.getTenChuongTrinh();
                 return super.getListCellRendererComponent(ds, chu, i, chon, focus);
             }
         });

@@ -168,7 +168,7 @@ public class QLNhapKho extends JPanel {
         pnlCardTop.add(pnlTitleRow, BorderLayout.NORTH);
 
         // Kéo rộng cboLocNCC lên 270px để không bị che tên Nhà cung cấp dài khi xổ xuống
-        JPanel pnlFilterRow = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel pnlFilterRow = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 10, 8));
         fTimPhieu.setPreferredSize(new Dimension(260, 40));
         UIComponents.styleCombo(cboLocNCC);
         cboLocNCC.setPreferredSize(new Dimension(270, 40));
@@ -324,39 +324,13 @@ public class QLNhapKho extends JPanel {
         ));
         Font f = UIConstants.FONT_FORM_LABEL.deriveFont(12.5f);
         Color c = UIConstants.TEXT_MUTED;
-        header.add(oModal(UIComponents.label("Mã SKU", f, c)), cotModal(0, 0.16));
-        header.add(oModal(UIComponents.label("Tên phụ tùng", f, c)), cotModal(1, 0.34));
-        header.add(oModal(UIComponents.label("Số lượng nhập", f, c)), cotModal(2, 0.14));
-        header.add(oModal(UIComponents.label("Đơn giá nhập", f, c)), cotModal(3, 0.14));
-        header.add(oModal(UIComponents.label("Thành tiền", f, c)), cotModal(4, 0.16));
-        header.add(oModal(UIComponents.label("Xóa", f, c)), cotModal(5, 0.06));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Mã SKU", f, c)), UIComponents.cotBangTuDung(0, 0.16));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Tên phụ tùng", f, c)), UIComponents.cotBangTuDung(1, 0.34));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Số lượng nhập", f, c)), UIComponents.cotBangTuDung(2, 0.14));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Đơn giá nhập", f, c)), UIComponents.cotBangTuDung(3, 0.14));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Thành tiền", f, c)), UIComponents.cotBangTuDung(4, 0.16));
+        header.add(UIComponents.oBangTuDung(UIComponents.label("Xóa", f, c)), UIComponents.cotBangTuDung(5, 0.06));
         return header;
-    }
-
-    /**
-     * Ô của bảng chi tiết, ở tiêu đề và từng dòng: bỏ bề rộng theo nội dung để cột chỉ chia theo tỷ lệ của cotModal,
-     * nhờ vậy tiêu đề và mọi dòng thẳng cột với nhau. Gọi sau khi đã đặt kích thước riêng cho ô.
-     */
-    public static <T extends JComponent> T oModal(T o) {
-        if (o instanceof JTextField) {
-            // Ô nhập có số cột thì bỏ qua bề rộng đặt tay và tự tính theo số cột.
-            ((JTextField) o).setColumns(0);
-        }
-        int cao = o.getPreferredSize().height;
-        o.setPreferredSize(new Dimension(0, cao));
-        o.setMinimumSize(new Dimension(0, cao));
-        return o;
-    }
-
-    public static GridBagConstraints cotModal(int x, double weightx) {
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.gridx = x;
-        gc.gridy = 0;
-        gc.weightx = weightx;
-        gc.fill = GridBagConstraints.HORIZONTAL;
-        gc.anchor = GridBagConstraints.WEST;
-        gc.insets = new Insets(0, 4, 0, 4);
-        return gc;
     }
 
     public void hienThiModalLapPhieu(boolean mo) {
