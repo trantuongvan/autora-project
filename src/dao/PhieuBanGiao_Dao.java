@@ -21,7 +21,7 @@ import java.util.List;
 public class PhieuBanGiao_Dao {
 
     private static final String LIST_SQL = "SELECT p.maPhieuTNSC, " + PhieuTiepNhanVaSuaChua_Dao.COT_XE + ", "
-            + "ti.soHangMuc, ti.soHangMucXong, "
+            + "ti.soHangMuc, ti.soHangMucXong, p.chiKiemTra, "
             + "COALESCE(h.trangThaiThanhToan, N'Chưa lập hóa đơn') AS thanhToan, "
             + "COALESCE(h.tongThanhToan, 0) AS tong, COALESCE(h.maHD, '') AS maHD, "
             + "COALESCE(h.tongTienCong, 0) AS tienCong, "
@@ -105,9 +105,12 @@ public class PhieuBanGiao_Dao {
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try {
+                if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(connection, maPhieu)) {
+                    return false;
+                }
                 String checkSql = "SELECT p.maPhieuTNSC, COUNT(d.maDichVu) AS tongDV, "
                         + "SUM(CASE WHEN d.trangThaiTienDo = N'Hoàn thành' THEN 1 ELSE 0 END) AS xong, "
-                        + "MAX(CASE WHEN h.trangThaiThanhToan = N'Đã thanh toán' "
+                        + "MAX(CASE WHEN p.chiKiemTra = 1 OR h.trangThaiThanhToan = N'Đã thanh toán' "
                         + "OR (h.trangThaiThanhToan = N'Công nợ' AND k.duocGhiNo = 1) "
                         + "THEN 1 ELSE 0 END) AS daXuLy, "
                         + "MAX(CASE WHEN bg.maPhieuBG IS NULL THEN 0 ELSE 1 END) AS daBanGiao "
@@ -208,6 +211,7 @@ public class PhieuBanGiao_Dao {
         PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(result.getString("maPhieuTNSC"));
         phieu.setXe(PhieuTiepNhanVaSuaChua_Dao.docXe(result));
         phieu.setTrangThai(TrangThaiPhieu.fromDb(result.getString("trangThai")));
+        phieu.setChiKiemTra(result.getBoolean("chiKiemTra"));
         phieu.setTongSoHangMuc(result.getInt("soHangMuc"));
         phieu.setSoHangMucHoanThanh(result.getInt("soHangMucXong"));
         String maHD = result.getString("maHD");

@@ -41,6 +41,7 @@ public class ChiTietPhieuSuaChuaController {
     private final ChiTietSuaChua_DichVu_Dao chiTietDao = new ChiTietSuaChua_DichVu_Dao();
     private final DichVu_Dao dichVuDao = new DichVu_Dao();
     private final NhanVien_Dao nhanVienDao = new NhanVien_Dao();
+    private final BaoGiaSuaChuaController baoGiaController = new BaoGiaSuaChuaController();
     private final NumberFormat dinhDangTien = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
     private List<ChiTietSuaChua_DichVu> danhSach = new ArrayList<>();
     private PhieuTiepNhanVaSuaChua phieu;
@@ -61,6 +62,8 @@ public class ChiTietPhieuSuaChuaController {
         view.getBtnHuyPhieu().addActionListener(e -> huyPhieu());
         view.getBtnInPhieu().addActionListener(e -> inPhieu());
         view.getBtnQuayVe().addActionListener(e -> dieuHuong.moDanhSach());
+        view.getBtnBaoGia().addActionListener(e -> moBaoGia());
+        view.getBtnPhuTungDuKien().addActionListener(e -> suaPhuTungDuKien());
         // Cảnh báo tự phân công cũ không còn đúng khi người dùng tự chọn thợ.
         view.getTblChiTiet().getColumnModel().getColumn(ChiTietPhieuSuaChua.COT_THO).getCellEditor()
                 .addCellEditorListener(new CellEditorListener() {
@@ -93,11 +96,15 @@ public class ChiTietPhieuSuaChuaController {
             view.getCboKtvPhuTrach().getModel().setSelectedItem(thoHienThi(phieu.getNhanVienPhuTrach()));
             dao.PhieuYeuCauXuatKho_Dao yeuCauDao = new dao.PhieuYeuCauXuatKho_Dao();
             view.getThanhTienTrinh().setHienTai(NghiepVuPhieu.buocTienTrinh(
-                    yeuCauDao.kiemTraTonTaiHoaDonHopLe(maPhieu), yeuCauDao.coYeuCauXuatKho(maPhieu)));
+                    yeuCauDao.kiemTraTonTaiHoaDonHopLe(maPhieu), phieu.isDaChotBaoGia() || yeuCauDao.coYeuCauXuatKho(maPhieu)));
             hienDanhSach();
             phieu.setDanhSachDichVu(danhSach);
             view.hienTrangThaiPhieu(NghiepVuPhieu.trangThaiHienThiKTV(phieu));
-            view.setKhoa(phieuDao.isKhoa(maPhieu));
+            boolean khoa = phieuDao.isKhoa(maPhieu) || phieu.isDaChotBaoGia() || phieu.isChiKiemTra();
+            view.setKhoa(khoa, phieu.isDaChotBaoGia());
+            view.getBtnBaoGia().setVisible(phieu.isCanBaoGia());
+            view.getBtnBaoGia().setEnabled(khoa || !NghiepVuPhieu.dangChoKiemTra(phieu));
+            view.getBtnPhuTungDuKien().setVisible(phieu.isCanBaoGia() && !khoa);
         } catch (SQLException ex) {
             hienLoiDuLieu(ex);
         }
@@ -261,8 +268,7 @@ public class ChiTietPhieuSuaChuaController {
                 ChiTietSuaChua_DichVu d = danhSach.get(i);
                 Object tho = view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_THO);
                 d.setKyThuatVien(tho instanceof NhanVien ? (NhanVien) tho : null);
-                d.setTienCongThucTe(util.FormatUtil.parseCurrency(
-                        String.valueOf(view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_TIEN_CONG))));
+
             }
             Object ktv = view.getCboKtvPhuTrach().getSelectedItem();
             boolean daLuu = chiTietDao.luuPhanCong(maPhieu, danhSach, ktv instanceof NhanVien ? ((NhanVien) ktv).getMaNV() : null,
@@ -272,6 +278,39 @@ public class ChiTietPhieuSuaChuaController {
             }
             return true;
         });
+    }
+
+    private void moBaoGia() {
+        if (view.getTblChiTiet().isEditing()) {
+            view.getTblChiTiet().getCellEditor().stopCellEditing();
+        }
+        for (int i = 0; i < danhSach.size(); i++) {
+            if (!java.util.Objects.equals(thoHienThi(danhSach.get(i).getKyThuatVien()),
+                    view.getTableModel().getValueAt(i, ChiTietPhieuSuaChua.COT_THO))) {
+                view.hienLoi("Hãy lưu phân công trước khi mở báo giá.");
+                return;
+            }
+        }
+        if (!java.util.Objects.equals(thoHienThi(phieu.getNhanVienPhuTrach()), view.getCboKtvPhuTrach().getSelectedItem())
+                || !phieu.getGhiChuKyThuat().equals(view.getTxtGhiChuKyThuat().getText().trim())) {
+            view.hienLoi("Hãy lưu phân công và ghi chú trước khi mở báo giá.");
+            return;
+        }
+        ghi(() -> {
+            baoGiaController.moBaoGia(view, phieu);
+            return true;
+        });
+    }
+
+    private void suaPhuTungDuKien() {
+        try {
+            baoGiaController.suaPhuTung(view, maPhieu, false);
+            view.hienLoi(null);
+        } catch (IllegalArgumentException ex) {
+            view.hienLoi(ex.getMessage());
+        } catch (SQLException ex) {
+            hienLoiDuLieu(ex);
+        }
     }
 
     private void huyPhieu() {

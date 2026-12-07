@@ -125,7 +125,9 @@ public class TrangChuLeTanController {
         for (PhieuTiepNhanVaSuaChua p : dsPhieu) {
             if (p.getTrangThai() == entity.TrangThaiPhieu.CHO_KIEM_TRA) {
                 dem[0]++;
-            } else if (NghiepVuPhieu.phanTramHoanTat(p) < 100) {
+            } else if (p.getTrangThai() != entity.TrangThaiPhieu.CHO_BAO_GIA
+                    && p.getTrangThai() != entity.TrangThaiPhieu.CHO_KHACH_XAC_NHAN
+                    && NghiepVuPhieu.phanTramHoanTat(p) < 100) {
                 dem[1]++;
             }
             if (NghiepVuPhieu.duDieuKienBanGiao(p)) {
@@ -145,6 +147,10 @@ public class TrangChuLeTanController {
                 status = "Chờ bàn giao";
             } else if (p.getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA) {
                 status = "Chờ tiếp nhận";
+            } else if (p.getTrangThai() == entity.TrangThaiPhieu.CHO_BAO_GIA
+                    || p.getTrangThai() == entity.TrangThaiPhieu.CHO_KHACH_XAC_NHAN
+                    || p.getTrangThai() == entity.TrangThaiPhieu.CHO_SUA) {
+                status = p.getTrangThai().getText();
             } else if (progress == 100) {
                 status = "Chờ xử lý hóa đơn";
             } else {
@@ -154,6 +160,9 @@ public class TrangChuLeTanController {
             String action;
             if (ready) {
                 action = "Bàn giao →";
+            } else if (p.getTrangThai() == entity.TrangThaiPhieu.CHO_BAO_GIA
+                    || p.getTrangThai() == entity.TrangThaiPhieu.CHO_KHACH_XAC_NHAN) {
+                action = "Báo giá →";
             } else if (progress == 0) {
                 action = "Hồ sơ xe";
             } else {

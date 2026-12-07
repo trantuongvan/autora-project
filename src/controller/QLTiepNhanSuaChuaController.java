@@ -75,10 +75,7 @@ public class QLTiepNhanSuaChuaController {
         try {
             DefaultListModel<DichVu> model = (DefaultListModel<DichVu>) view.getLstDichVu().getModel();
             for (DichVu dv : dichVuDao.findAll()) {
-                // Kiểm tra tổng quát chỉ tự thêm khi để trống, chọn kèm dịch vụ khác sẽ giữ phiếu ở Chờ kiểm tra.
-                if (!DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dv.getMaDichVu())) {
-                    model.addElement(dv);
-                }
+                model.addElement(dv);
             }
         } catch (SQLException ex) {
             hienLoiDuLieu("Không thể tải danh mục dịch vụ.", ex);
@@ -252,7 +249,7 @@ public class QLTiepNhanSuaChuaController {
             PhieuTiepNhanVaSuaChua p = docPhieu();
             if (phieuDangSua != null) {
                 if (!dao.update(p)) {
-                    view.hienLoi("Phiếu đã có hóa đơn hoặc đã hủy nên không thể sửa.");
+                    view.hienLoi("Phiếu đã chốt báo giá, đã có hóa đơn hoặc đã hủy nên không thể sửa.");
                     return;
                 }
             } else if (!taoPhieuMoi(p)) {

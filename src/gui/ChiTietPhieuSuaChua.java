@@ -23,7 +23,7 @@ public class ChiTietPhieuSuaChua extends JPanel {
     public static final int COT_TIEN_CONG = 4;
 
     private final JLabel lblMaPhieu = UIComponents.label("", UIConstants.FONT_PAGE_TITLE.deriveFont(30f), UIConstants.TEXT_DARK);
-    private final ThanhTienTrinh thanhTienTrinh = new ThanhTienTrinh(2, "Tiếp nhận", "Chỉ định", "Xuất kho", "Thanh toán");
+    private final ThanhTienTrinh thanhTienTrinh = new ThanhTienTrinh(2, "Tiếp nhận", "Báo giá", "Sửa & xuất kho", "Thanh toán");
     private final JLabel lblKhoa = UIComponents.errorLabel();
 
     private final JTextField txtBienSo = new JTextField();
@@ -42,7 +42,7 @@ public class ChiTietPhieuSuaChua extends JPanel {
             new String[] {"STT", "Hạng mục dịch vụ", "Thợ phụ trách", "Trạng thái", "Tiền công (đ)"}, 0) {
         @Override
         public boolean isCellEditable(int hang, int cot) {
-            return !khoa && (cot == COT_THO || cot == COT_TIEN_CONG);
+            return !khoa && cot == COT_THO;
         }
     };
     private final JTable tblChiTiet = new JTable(tableModel);
@@ -57,6 +57,8 @@ public class ChiTietPhieuSuaChua extends JPanel {
     private final JButton btnHuyPhieu = UIComponents.nutPhu("Hủy phiếu");
     private final JButton btnInPhieu = UIComponents.nutPhu("In phiếu");
     private final JButton btnTuDongPhanCong = UIComponents.nutPhu("Tự động phân công");
+    private final JButton btnBaoGia = UIComponents.nutChinh("Báo giá", UIConstants.ROLE_RECEPTION);
+    private final JButton btnPhuTungDuKien = UIComponents.nutPhu("Phụ tùng dự kiến");
     private final JButton btnLuuPhanCong = UIComponents.nutPhu("Lưu phân công");
 
     public ChiTietPhieuSuaChua() {
@@ -161,6 +163,10 @@ public class ChiTietPhieuSuaChua extends JPanel {
         than.setBorder(new EmptyBorder(4, 20, 22, 20));
         than.add(themDong, BorderLayout.NORTH);
         than.add(bangVaTong, BorderLayout.CENTER);
+        JPanel baoGia = UIComponents.trong(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        baoGia.add(btnPhuTungDuKien);
+        baoGia.add(btnBaoGia);
+        than.add(baoGia, BorderLayout.SOUTH);
         RoundedPanel the = UIComponents.theMuc("Hạng mục & Chỉ định thợ", Loai.WRENCH, UIConstants.ROLE_RECEPTION);
         the.add(than, BorderLayout.CENTER);
         return the;
@@ -195,9 +201,11 @@ public class ChiTietPhieuSuaChua extends JPanel {
     // ==========================================================
 
     /** Khóa toàn bộ thao tác ghi khi phiếu đã có hóa đơn. */
-    public void setKhoa(boolean khoa) {
+    public void setKhoa(boolean khoa, boolean daChot) {
         this.khoa = khoa;
-        UIComponents.showError(lblKhoa, khoa ? "Phiếu đã có hóa đơn hoặc đã hủy nên chỉ được xem, không được sửa." : null);
+        UIComponents.showError(lblKhoa, !khoa ? null : daChot
+                ? "Báo giá đã chốt. Dịch vụ, thợ và giá chỉ được xem."
+                : "Phiếu đã kết thúc hoặc đã có hóa đơn. Nội dung chỉ được xem.");
         for (JComponent c : new JComponent[] {cboKtvPhuTrach, cboDichVu, btnThemDichVu, btnXoaDichVu,
                 btnHuyPhieu, btnTuDongPhanCong, btnLuuPhanCong}) {
             c.setEnabled(!khoa);
@@ -238,5 +246,7 @@ public class ChiTietPhieuSuaChua extends JPanel {
     public JButton getBtnHuyPhieu() { return btnHuyPhieu; }
     public JButton getBtnInPhieu() { return btnInPhieu; }
     public JButton getBtnTuDongPhanCong() { return btnTuDongPhanCong; }
+    public JButton getBtnBaoGia() { return btnBaoGia; }
+    public JButton getBtnPhuTungDuKien() { return btnPhuTungDuKien; }
     public JButton getBtnLuuPhanCong() { return btnLuuPhanCong; }
 }

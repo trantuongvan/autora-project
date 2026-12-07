@@ -19,13 +19,17 @@ public class PhieuYeuCauXuatKho_Dao {
     private void capNhatSauXuatKho(Connection c, String maPhieu, Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra)
             throws SQLException {
         PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(maPhieu);
+        BaoGiaSuaChua_Dao.napTrangThai(c, phieu);
         phieu.setDanhSachDichVu(TienDoSuaChua_Dao.findDichVuByPhieu(c, phieu));
         String ghi = "UPDATE p SET trangThai = ? FROM PhieuTiepNhanVaSuaChua p "
                 + "WHERE p.maPhieuTNSC = ? AND p.trangThai = N'Chờ phụ tùng' "
                 + "AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y "
                 + "WHERE y.maPhieuTNSC = p.maPhieuTNSC AND y.trangThai = N'Chờ xuất')";
         try (PreparedStatement ps = c.prepareStatement(ghi)) {
-            ps.setString(1, trangThaiSauKiemTra.apply(phieu).getText());
+            boolean conThieu = phieu.isDaChotBaoGia() && phieu.getDanhSachDichVu().stream()
+                    .allMatch(d -> d.getTrangThaiTienDo() == entity.TrangThaiTienDo.HOAN_THANH)
+                    && BaoGiaSuaChua_Dao.conThieuPhuTung(c, maPhieu);
+            ps.setString(1, conThieu ? TrangThaiPhieu.CHO_PHU_TUNG.getText() : trangThaiSauKiemTra.apply(phieu).getText());
             ps.setString(2, maPhieu);
             ps.executeUpdate();
         }
@@ -218,7 +222,9 @@ public class PhieuYeuCauXuatKho_Dao {
                  PreparedStatement psCT = c.prepareStatement(sqlChiTiet);
                  PreparedStatement psUpdate = c.prepareStatement(sqlUpdatePTNSC)) {
 
-                PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, phieu.getPhieu().getMaPhieuTNSC());
+                String maPhieu = phieu.getPhieu().getMaPhieuTNSC();
+                kiemTraPhieuDuocXuat(c, maPhieu);
+                kiemTraSoLuongBaoGia(c, maPhieu, chiTietList);
                 psPhieu.setString(1, phieu.getMaPhieuYC());
                 psPhieu.setTimestamp(2, Timestamp.valueOf(phieu.getNgayYeuCau()));
                 if (phieu.getNgayXuat() != null) {
@@ -284,7 +290,11 @@ public class PhieuYeuCauXuatKho_Dao {
             c.setAutoCommit(false);
             try (PreparedStatement psCTPT = c.prepareStatement(sqlUpsertCTPT);
                  PreparedStatement psYC = c.prepareStatement(sqlUpdateYC)) {
-                PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieuTNSC);
+                kiemTraPhieuDuocXuat(c, maPhieuTNSC);
+                if (chiTietList.isEmpty()) {
+                    throw new SQLException("Yêu cầu xuất kho không có phụ tùng.");
+                }
+                java.util.Map<String, Double> giaChot = kiemTraChiTietDuyet(c, maPhieuTNSC, maPhieuYC, chiTietList);
 
                 // Đổi trạng thái trước: yêu cầu đã xử lý dừng ở đây, không trừ kho lần nữa.
                 psYC.setString(1, maNVThuKho);
@@ -305,7 +315,7 @@ public class PhieuYeuCauXuatKho_Dao {
                     psCTPT.setString(6, maPhieuTNSC);
                     psCTPT.setString(7, ct.getPhuTung().getMaSKU());
                     psCTPT.setInt(8, ct.getSoLuong());
-                    psCTPT.setDouble(9, ct.getPhuTung().getGiaBanLe());
+                    psCTPT.setDouble(9, giaChot.getOrDefault(ct.getPhuTung().getMaSKU(), ct.getPhuTung().getGiaBanLe()));
                     psCTPT.executeUpdate();
                 }
 
@@ -323,6 +333,88 @@ public class PhieuYeuCauXuatKho_Dao {
                 throw ex;
             }
         }
+    }
+
+    private static void kiemTraPhieuDuocXuat(Connection c, String maPhieu) throws SQLException {
+        if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieu)
+                || !BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua p WHERE p.maPhieuTNSC = ? AND "
+                        + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED, maPhieu)) {
+            throw new SQLException("Phiếu đã hủy hoặc đã có hóa đơn, không thể yêu cầu phụ tùng.");
+        }
+        if (!BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua p WHERE p.maPhieuTNSC = ? AND "
+                + BaoGiaSuaChua_Dao.DUOC_THUC_HIEN, maPhieu)) {
+            throw new SQLException("Chỉ được yêu cầu hoặc xuất phụ tùng khi khách đã chốt.");
+        }
+    }
+
+    private static void kiemTraSoLuongBaoGia(Connection c, String maPhieu, List<ChiTietYeuCauXuatKho> chiTiet)
+            throws SQLException {
+        if (!BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua WHERE maPhieuTNSC = ? AND canBaoGia = 1", maPhieu)) {
+            return;
+        }
+        java.util.Map<String, Integer> conLai = docSoLuongConBaoGia(c, maPhieu);
+        for (ChiTietYeuCauXuatKho x : chiTiet) {
+            String maSKU = x.getPhuTung().getMaSKU();
+            if (x.getSoLuong() > conLai.getOrDefault(maSKU, 0)) {
+                throw new SQLException(maSKU + " không có trong báo giá hoặc vượt số lượng được phép xuất.");
+            }
+        }
+    }
+
+    public java.util.Map<String, Integer> docSoLuongConBaoGia(String maPhieu) throws SQLException {
+        try (Connection c = ConnectDB.getConnection()) {
+            return docSoLuongConBaoGia(c, maPhieu);
+        }
+    }
+
+    private static java.util.Map<String, Integer> docSoLuongConBaoGia(Connection c, String maPhieu) throws SQLException {
+        String sql = "SELECT d.maHangMuc, d.soLuong - COALESCE((SELECT SUM(CAST(x.soLuong AS BIGINT)) FROM ChiTietYeuCauXuatKho x "
+                + "JOIN PhieuYeuCauXuatKho y ON y.maPhieuYC = x.maPhieuYC WHERE y.maPhieuTNSC = b.maPhieuTNSC "
+                + "AND y.trangThai <> N'Từ chối' AND x.maSKU = d.maHangMuc), 0) "
+                + "FROM BaoGiaSuaChua b JOIN ChiTietBaoGia d ON d.maPhieuTNSC = b.maPhieuTNSC AND d.phienBan = b.phienBan "
+                + "WHERE b.maPhieuTNSC = ? AND b.trangThai = 'DA_CHOT' AND d.loai = 'P'";
+        try (PreparedStatement s = c.prepareStatement(sql)) {
+            s.setString(1, maPhieu);
+            try (ResultSet r = s.executeQuery()) {
+                java.util.Map<String, Integer> ketQua = new java.util.HashMap<>();
+                while (r.next()) {
+                    ketQua.put(r.getString(1), (int) Math.max(0, r.getLong(2)));
+                }
+                return ketQua;
+            }
+        }
+    }
+
+    private static java.util.Map<String, Double> kiemTraChiTietDuyet(Connection c, String maPhieu, String maYC,
+            List<ChiTietYeuCauXuatKho> chiTiet) throws SQLException {
+        java.util.Map<String, Double> gia = new java.util.HashMap<>();
+        if (!BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua WHERE maPhieuTNSC = ? AND canBaoGia = 1", maPhieu)) {
+            return gia;
+        }
+        String sql = "SELECT x.maSKU, x.soLuong, d.donGia FROM ChiTietYeuCauXuatKho x "
+                + "JOIN BaoGiaSuaChua b ON b.maPhieuTNSC = ? AND b.trangThai = 'DA_CHOT' "
+                + "JOIN ChiTietBaoGia d ON d.maPhieuTNSC = b.maPhieuTNSC AND d.phienBan = b.phienBan AND d.loai = 'P' "
+                + "AND d.maHangMuc = x.maSKU WHERE x.maPhieuYC = ?";
+        java.util.Map<String, Integer> soLuong = new java.util.HashMap<>();
+        try (PreparedStatement s = c.prepareStatement(sql)) {
+            s.setString(1, maPhieu);
+            s.setString(2, maYC);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    soLuong.put(r.getString(1), r.getInt(2));
+                    gia.put(r.getString(1), r.getDouble(3));
+                }
+            }
+        }
+        for (ChiTietYeuCauXuatKho x : chiTiet) {
+            if (!java.util.Objects.equals(soLuong.remove(x.getPhuTung().getMaSKU()), x.getSoLuong())) {
+                throw new SQLException("Số lượng xuất phải đúng với yêu cầu đã gửi theo báo giá.");
+            }
+        }
+        if (!soLuong.isEmpty()) {
+            throw new SQLException("Yêu cầu xuất kho đã thay đổi.");
+        }
+        return gia;
     }
 
     /** Trả về false khi yêu cầu không còn chờ xuất. */

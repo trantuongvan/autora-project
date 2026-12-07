@@ -97,7 +97,7 @@ CREATE TABLE KhuyenMai (
     thoiGianKetThuc DATETIME NOT NULL,
     trangThai BIT DEFAULT 1,
     phamViApDung NVARCHAR(50) NOT NULL DEFAULT N'Tổng hóa đơn', -- 'Tổng hóa đơn', 'Nhóm dịch vụ', 'Phụ tùng'
-    soLuotToiDa INT NULL, -- NULL: không giới hạn; số lượt đã dùng được đếm từ HoaDon
+    soLuotToiDa INT NULL, -- NULL: không giới hạn; báo giá đã chốt giữ lượt khuyến mãi
     ghiChu NVARCHAR(500)
 );
 GO
@@ -184,6 +184,8 @@ CREATE TABLE PhieuTiepNhanVaSuaChua (
     bienSo VARCHAR(20) NOT NULL,
     maNV_LapPhieu VARCHAR(20) NOT NULL,
     maNV_PhuTrach VARCHAR(20) NULL,
+    canBaoGia BIT NOT NULL CONSTRAINT DF_PTNSC_CanBaoGia DEFAULT 0,
+    chiKiemTra BIT NOT NULL CONSTRAINT DF_PTNSC_ChiKiemTra DEFAULT 0,
     maKH VARCHAR(20) NOT NULL, -- Chủ xe lúc tiếp nhận: xe đổi chủ về sau thì phiếu và hóa đơn cũ vẫn đúng người
     CONSTRAINT FK_PTNSC_Xe FOREIGN KEY (bienSo) REFERENCES Xe(bienSo),
     CONSTRAINT FK_PTNSC_KhachHang FOREIGN KEY (maKH) REFERENCES KhachHang(maKH),
@@ -314,7 +316,52 @@ CREATE TABLE ChiTietNhapKho (
 );
 GO
 
--- 4.5. Nhật ký thao tác nhạy cảm (Audit Trail): không có khóa ngoại để nhật ký còn nguyên khi tài khoản bị xóa
+-- 4.5. Báo giá sửa chữa và phụ tùng dự kiến
+CREATE TABLE PhuTungDuKienBaoGia (
+    maPhieuTNSC VARCHAR(30) NOT NULL REFERENCES PhieuTiepNhanVaSuaChua(maPhieuTNSC) ON DELETE CASCADE,
+    maSKU VARCHAR(30) NOT NULL REFERENCES PhuTung(maSKU),
+    soLuong INT NOT NULL CHECK (soLuong > 0),
+    PRIMARY KEY (maPhieuTNSC, maSKU)
+);
+
+CREATE TABLE BaoGiaSuaChua (
+    maPhieuTNSC VARCHAR(30) NOT NULL REFERENCES PhieuTiepNhanVaSuaChua(maPhieuTNSC) ON DELETE CASCADE,
+    phienBan INT NOT NULL,
+    trangThai VARCHAR(20) NOT NULL CHECK (trangThai IN ('CHO_XAC_NHAN', 'DA_CHOT', 'HET_HIEU_LUC', 'TU_CHOI')),
+    maNV_Lap VARCHAR(20) NOT NULL REFERENCES NhanVien(maNV),
+    ngayLap DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+    maNV_XacNhan VARCHAR(20) NULL REFERENCES NhanVien(maNV),
+    ngayXacNhan DATETIME2 NULL,
+    ghiChuXacNhan NVARCHAR(500) NULL,
+    maThue VARCHAR(20) NOT NULL REFERENCES Thue(maThue),
+    thueSuat FLOAT NOT NULL,
+    maKM VARCHAR(20) NULL REFERENCES KhuyenMai(maKM),
+    tienCong DECIMAL(18,0) NOT NULL,
+    tienPhuTung DECIMAL(18,0) NOT NULL,
+    tienGiam DECIMAL(18,0) NOT NULL,
+    tienVAT DECIMAL(18,0) NOT NULL,
+    tongTien DECIMAL(18,0) NOT NULL,
+    PRIMARY KEY (maPhieuTNSC, phienBan)
+);
+CREATE UNIQUE INDEX UX_BaoGia_DaChot ON BaoGiaSuaChua(maPhieuTNSC) WHERE trangThai = 'DA_CHOT';
+CREATE UNIQUE INDEX UX_BaoGia_ChoXacNhan ON BaoGiaSuaChua(maPhieuTNSC) WHERE trangThai = 'CHO_XAC_NHAN';
+
+CREATE TABLE ChiTietBaoGia (
+    maPhieuTNSC VARCHAR(30) NOT NULL,
+    phienBan INT NOT NULL,
+    loai CHAR(1) NOT NULL CHECK (loai IN ('D', 'P')),
+    maHangMuc VARCHAR(30) NOT NULL,
+    tenHangMuc NVARCHAR(255) NOT NULL,
+    maTho VARCHAR(20) NULL,
+    tenTho NVARCHAR(150) NULL,
+    soLuong INT NOT NULL CHECK (soLuong > 0),
+    donGia FLOAT NOT NULL CHECK (donGia >= 0),
+    PRIMARY KEY (maPhieuTNSC, phienBan, loai, maHangMuc),
+    FOREIGN KEY (maPhieuTNSC, phienBan) REFERENCES BaoGiaSuaChua(maPhieuTNSC, phienBan) ON DELETE CASCADE
+);
+GO
+
+-- 4.6. Nhật ký thao tác nhạy cảm: không có khóa ngoại để nhật ký còn nguyên khi tài khoản bị xóa
 CREATE TABLE NhatKyHoatDong (
     maNhatKy INT IDENTITY(1,1) PRIMARY KEY,
     tenDangNhap VARCHAR(50) NOT NULL,
@@ -327,7 +374,7 @@ CREATE TABLE NhatKyHoatDong (
 GO
 
 -- ==============================================================
--- 4.6. RÀNG BUỘC CHECK: CSDL tự từ chối số âm và trạng thái gõ sai,
+-- 4.7. RÀNG BUỘC CHECK: CSDL tự từ chối số âm và trạng thái gõ sai,
 --      kể cả khi dữ liệu không đi qua ứng dụng.
 -- ==============================================================
 ALTER TABLE KhachHang ADD CONSTRAINT CK_KH_Loai CHECK (loaiKhachHang IN (N'Khách vãng lai', N'Thành viên', N'VIP'));
@@ -342,7 +389,7 @@ ALTER TABLE KhuyenMai ADD CONSTRAINT CK_KM_Loai CHECK (hinhThuc IN (N'Giảm %',
 ALTER TABLE Thue ADD CONSTRAINT CK_Thue_Suat CHECK (thueSuat >= 0 AND thueSuat <= 100);
 ALTER TABLE LichHen ADD CONSTRAINT CK_LH_TrangThai CHECK (trangThai IN (N'Đang hẹn', N'Đã đến', N'Đã hủy'));
 ALTER TABLE PhieuTiepNhanVaSuaChua ADD CONSTRAINT CK_PTN_So CHECK (soKm >= 0 AND mucNhienLieu BETWEEN 0 AND 100);
-ALTER TABLE PhieuTiepNhanVaSuaChua ADD CONSTRAINT CK_PTN_TrangThai CHECK (trangThai IN (N'Chờ kiểm tra', N'Đang sửa', N'Chờ phụ tùng', N'Hoàn thành', N'Đã hủy')
+ALTER TABLE PhieuTiepNhanVaSuaChua ADD CONSTRAINT CK_PTN_TrangThai CHECK (trangThai IN (N'Chờ kiểm tra', N'Chờ báo giá', N'Chờ khách xác nhận', N'Chờ sửa', N'Đang sửa', N'Chờ phụ tùng', N'Hoàn thành', N'Đã hủy')
     AND uuTien IN (N'Thường', N'Khẩn'));
 ALTER TABLE PhieuYeuCauXuatKho ADD CONSTRAINT CK_PYC_TrangThai CHECK (trangThai IN (N'Chờ xuất', N'Đã xuất', N'Từ chối'));
 ALTER TABLE PhieuNhapKho ADD CONSTRAINT CK_PNK_Tong CHECK (tongTienNhap >= 0);

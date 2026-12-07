@@ -147,7 +147,8 @@ public class QLBanGiaoXeController {
             if (detail.daBanGiao) {
                 detail.thongBao = "Phiếu đã bàn giao, có thể xem và in lại phiếu xuất xưởng.";
             } else if (detail.duDieuKien) {
-                detail.thongBao = hoaDon.getMaHD() + " đã xử lý. Đủ điều kiện bàn giao.";
+                detail.thongBao = p.isChiKiemTra() ? "Chỉ kiểm tra, không thu phí. Đủ điều kiện bàn giao."
+                        : hoaDon.getMaHD() + " đã xử lý. Đủ điều kiện bàn giao.";
             } else {
                 detail.thongBao = NghiepVuPhieu.lyDoChuaDuDieuKienBanGiao(p);
             }

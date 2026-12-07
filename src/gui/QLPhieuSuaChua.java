@@ -91,7 +91,9 @@ public class QLPhieuSuaChua extends JPanel {
     }
 
     static Color mauTrangThai(String trangThai) {
-        if (TrangThaiPhieu.CHO_KIEM_TRA.getText().equals(trangThai)) {
+        if (TrangThaiPhieu.CHO_KIEM_TRA.getText().equals(trangThai)
+                || TrangThaiPhieu.CHO_BAO_GIA.getText().equals(trangThai)
+                || TrangThaiPhieu.CHO_KHACH_XAC_NHAN.getText().equals(trangThai)) {
             return UIConstants.STATUS_WARNING;
         }
         if (TrangThaiPhieu.DANG_SUA.getText().equals(trangThai)) {

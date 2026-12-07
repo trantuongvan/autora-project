@@ -13,11 +13,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class KhuyenMai_Dao {
+    static final String SO_LUOT_DA_DUNG = "((SELECT COUNT(*) FROM HoaDon h WHERE h.maKM = KhuyenMai.maKM "
+            + "AND h.trangThaiThanhToan <> N'Đã hủy' AND NOT EXISTS (SELECT 1 FROM BaoGiaSuaChua b "
+            + "WHERE b.maPhieuTNSC = h.maPhieuTNSC AND b.trangThai = 'DA_CHOT')) "
+            + "+ (SELECT COUNT(*) FROM BaoGiaSuaChua b WHERE b.maKM = KhuyenMai.maKM AND b.trangThai = 'DA_CHOT'))";
+
     private static final String SELECT_COLUMNS =
             "SELECT maKM, tenChuongTrinh, hinhThuc, giaTri, "
             + "thoiGianBatDau, thoiGianKetThuc, trangThai, phamViApDung, soLuotToiDa, ghiChu, "
-            + "(SELECT COUNT(*) FROM HoaDon h WHERE h.maKM = KhuyenMai.maKM "
-            + "AND h.trangThaiThanhToan <> N'Đã hủy') AS soLuotDaDung FROM KhuyenMai ";
+            + SO_LUOT_DA_DUNG + " AS soLuotDaDung FROM KhuyenMai ";
 
     public List<KhuyenMai> search(String keyword, HinhThucKhuyenMai hinhThuc) throws SQLException {
         String key = keyword == null ? "" : keyword.trim();

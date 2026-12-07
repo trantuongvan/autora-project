@@ -111,7 +111,8 @@ public class TrangChuKyThuatVienController {
             int choSua = 0, dangSua = 0, choPhuTung = 0, hoanThanh = 0;
             for (PhieuTiepNhanVaSuaChua p : all) {
                 switch (NghiepVuPhieu.giaiDoanHienThi(p)) {
-                    case CHO_KIEM_TRA: choSua++; break;
+                    case CHO_KIEM_TRA:
+                    case CHO_SUA: choSua++; break;
                     case DANG_SUA: dangSua++; break;
                     case CHO_PHU_TUNG: choPhuTung++; break;
                     case HOAN_THANH: hoanThanh++; break;
@@ -170,6 +171,9 @@ public class TrangChuKyThuatVienController {
             String thaoTac;
             switch (NghiepVuPhieu.giaiDoanHienThi(p)) {
                 case CHO_KIEM_TRA: thaoTac = NghiepVuPhieu.dangChoKiemTra(p) ? "Kiểm tra →" : "Bắt đầu →"; break;
+                case CHO_SUA: thaoTac = "Bắt đầu →"; break;
+                case CHO_BAO_GIA:
+                case CHO_KHACH_XAC_NHAN: thaoTac = "Xem phiếu"; break;
                 case DANG_SUA: thaoTac = "Cập nhật tiến độ"; break;
                 case CHO_PHU_TUNG: thaoTac = "Yêu cầu phụ tùng"; break;
                 default: thaoTac = "Xem phiếu"; break;

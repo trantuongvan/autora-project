@@ -57,7 +57,11 @@ public final class NghiepVuPhieu {
         }
     }
 
-    /** CSDL dùng CHO_KIEM_TRA cho các phiếu chưa bước vào sửa chữa. */
+    public static boolean choKhachChot(PhieuTiepNhanVaSuaChua p) {
+        return p.isCanBaoGia() && !p.isDaChotBaoGia() && !p.isChiKiemTra();
+    }
+
+    /** Tính trạng thái sau mỗi thay đổi hạng mục hoặc phụ tùng. */
     public static TrangThaiPhieu trangThaiTheoTienDo(PhieuTiepNhanVaSuaChua phieu, boolean conChoPhuTung) {
         if (conChoPhuTung) {
             return TrangThaiPhieu.CHO_PHU_TUNG;
@@ -65,13 +69,18 @@ public final class NghiepVuPhieu {
         if (dangChoKiemTra(phieu)) {
             return TrangThaiPhieu.CHO_KIEM_TRA;
         }
+        if (choKhachChot(phieu)) {
+            return phieu.getTrangThai() == TrangThaiPhieu.CHO_KHACH_XAC_NHAN
+                    ? TrangThaiPhieu.CHO_KHACH_XAC_NHAN : TrangThaiPhieu.CHO_BAO_GIA;
+        }
         if (coTheHoanThanh(phieu)) {
             return TrangThaiPhieu.HOAN_THANH;
         }
         boolean daSua = phieu.getDanhSachDichVu().stream()
                 .anyMatch(d -> !DichVu.MA_KIEM_TRA_TONG_QUAT.equals(d.getDichVu().getMaDichVu())
                         && d.getTrangThaiTienDo() != TrangThaiTienDo.CHO_SUA);
-        return daSua ? TrangThaiPhieu.DANG_SUA : TrangThaiPhieu.CHO_KIEM_TRA;
+        return daSua ? TrangThaiPhieu.DANG_SUA
+                : (phieu.isDaChotBaoGia() ? TrangThaiPhieu.CHO_SUA : TrangThaiPhieu.CHO_KIEM_TRA);
     }
 
     /** Phiếu chỉ được đánh dấu hoàn thành khi có dịch vụ và mọi dịch vụ đã xong. */
@@ -173,12 +182,13 @@ public final class NghiepVuPhieu {
 
     /** Xe chỉ được bàn giao khi xong mọi hạng mục và hóa đơn đã trả hoặc được ghi nợ. */
     public static boolean duDieuKienBanGiao(PhieuTiepNhanVaSuaChua p) {
-        return phanTramHoanTat(p) == 100 && p.getHoaDon() != null
-                && NghiepVuHoaDon.daThanhToanHopLe(p.getHoaDon(), p.getXe().getKhachHang());
+        return phanTramHoanTat(p) == 100 && (p.isChiKiemTra() || p.getHoaDon() != null
+                && NghiepVuHoaDon.daThanhToanHopLe(p.getHoaDon(), p.getXe().getKhachHang()));
     }
 
     public static String trangThaiHoaDonHienThi(PhieuTiepNhanVaSuaChua p) {
-        return p.getHoaDon() == null ? "Chưa lập hóa đơn" : p.getHoaDon().getTrangThaiThanhToan().getText();
+        return p.isChiKiemTra() ? "Không thu phí"
+                : (p.getHoaDon() == null ? "Chưa lập hóa đơn" : p.getHoaDon().getTrangThaiThanhToan().getText());
     }
 
     public static String nhanHoaDonBanGiao(PhieuTiepNhanVaSuaChua p) {
@@ -187,6 +197,9 @@ public final class NghiepVuPhieu {
     }
 
     public static String lyDoChuaDuDieuKienBanGiao(PhieuTiepNhanVaSuaChua p) {
+        if (p.getTrangThai() == TrangThaiPhieu.CHO_BAO_GIA || p.getTrangThai() == TrangThaiPhieu.CHO_KHACH_XAC_NHAN) {
+            return p.getTrangThai().getText();
+        }
         int tienDo = phanTramHoanTat(p);
         if (tienDo < 100) {
             return tienDo == 0
@@ -230,6 +243,9 @@ public final class NghiepVuPhieu {
             }
             dichVu = Collections.singletonList(kiemTra);
         }
+        phieu.setCanBaoGia(true);
+        phieu.setTrangThai(dichVu.stream().anyMatch(d -> DichVu.MA_KIEM_TRA_TONG_QUAT.equals(d.getMaDichVu()))
+                ? TrangThaiPhieu.CHO_KIEM_TRA : TrangThaiPhieu.CHO_BAO_GIA);
         LocalDateTime hienTai = phieu.getThoiGianTiepNhan() != null ? phieu.getThoiGianTiepNhan() : LocalDateTime.now();
         PhanCongTuDong.KetQua phanCong = chonKyThuatVien(hienTai, dichVu);
         LocalDateTime duKienGoc = phieu.getThoiGianDuKien();
@@ -271,25 +287,36 @@ public final class NghiepVuPhieu {
         if (DichVu.MA_KIEM_TRA_TONG_QUAT.equalsIgnoreCase(maDichVu)) {
             throw new IllegalArgumentException("Dùng thao tác ở mục Kiểm tra xe để cập nhật bước này.");
         }
-        return capNhatTienDo(maPhieu, maDichVu, moi, cu, maKtv, tenDangNhap);
+        return capNhatTienDo(maPhieu, maDichVu, moi, cu, maKtv, tenDangNhap, null);
     }
 
     public static boolean capNhatKiemTra(String maPhieu, TrangThaiTienDo cu, String maKtv, String tenDangNhap)
             throws SQLException {
+        return capNhatKiemTra(maPhieu, cu, maKtv, tenDangNhap, null);
+    }
+
+    public static boolean capNhatKiemTra(String maPhieu, TrangThaiTienDo cu, String maKtv, String tenDangNhap,
+            String ketQuaKiemTra) throws SQLException {
+        if (ketQuaKiemTra != null && ketQuaKiemTra.length() > 500) {
+            throw new IllegalArgumentException("Kết quả kiểm tra tối đa 500 ký tự.");
+        }
         if (cu != TrangThaiTienDo.CHO_SUA && cu != TrangThaiTienDo.DANG_SUA) {
             throw new IllegalArgumentException("Bước kiểm tra đã hoàn tất.");
         }
         TrangThaiTienDo moi = cu == TrangThaiTienDo.CHO_SUA ? TrangThaiTienDo.DANG_SUA : TrangThaiTienDo.HOAN_THANH;
-        return capNhatTienDo(maPhieu, DichVu.MA_KIEM_TRA_TONG_QUAT, moi, cu, maKtv, tenDangNhap);
+        return capNhatTienDo(maPhieu, DichVu.MA_KIEM_TRA_TONG_QUAT, moi, cu, maKtv, tenDangNhap, ketQuaKiemTra);
     }
 
     private static boolean capNhatTienDo(String maPhieu, String maDichVu, TrangThaiTienDo moi,
-            TrangThaiTienDo cu, String maKtv, String tenDangNhap) throws SQLException {
+            TrangThaiTienDo cu, String maKtv, String tenDangNhap, String ketQuaKiemTra) throws SQLException {
         return new TienDoSuaChua_Dao().capNhatTienDoHangMuc(maPhieu, maDichVu, moi, cu, (phieu, conChoPhuTung) -> {
             boolean laKiemTra = DichVu.MA_KIEM_TRA_TONG_QUAT.equalsIgnoreCase(maDichVu);
             ChiTietSuaChua_DichVu dong = phieu.getDanhSachDichVu().stream()
                     .filter(d -> maDichVu.equalsIgnoreCase(d.getDichVu().getMaDichVu())).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Hạng mục không còn trên phiếu."));
+            if (laKiemTra && phieu.isCanBaoGia() && dong.getKyThuatVien() == null) {
+                throw new IllegalArgumentException("Hãy phân công KTV kiểm tra xe trước khi bắt đầu.");
+            }
             if (!duocDoiHangMuc(dong, maKtv)) {
                 throw new IllegalArgumentException("Hạng mục đã được giao cho kỹ thuật viên khác.");
             }
@@ -297,7 +324,7 @@ public final class NghiepVuPhieu {
                 throw new IllegalArgumentException("Hoàn thành kiểm tra tổng quát trước khi sửa hạng mục khác.");
             }
             return trangThaiTheoTienDo(phieu, conChoPhuTung);
-        }, tenDangNhap);
+        }, tenDangNhap, ketQuaKiemTra);
     }
 
     /**

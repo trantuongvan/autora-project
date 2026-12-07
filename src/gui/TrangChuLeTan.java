@@ -30,6 +30,7 @@ public class TrangChuLeTan extends JPanel {
         void chuyenMan(String card, String maPhieu);
     }
 
+    public static final String CARD_BAO_GIA = "BAO_GIA";
     public static final String CARD_TIEP_NHAN = "QL_TIEP_NHAN";
     public static final String CARD_HO_SO_XE = "QL_HO_SO_XE";
     public static final String CARD_BAN_GIAO = "QL_BAN_GIAO";
@@ -201,6 +202,7 @@ public class TrangChuLeTan extends JPanel {
     }
 
     private static String cardTheoThaoTac(String thaoTac) {
+        if (thaoTac.startsWith("Báo giá")) return CARD_BAO_GIA;
         if (thaoTac.startsWith("Bàn giao") || thaoTac.startsWith("In phiếu")) return CARD_BAN_GIAO;
         if (thaoTac.startsWith("Hồ sơ xe")) return CARD_HO_SO_XE;
         return CARD_TIEP_NHAN;
