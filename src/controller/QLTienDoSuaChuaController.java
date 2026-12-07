@@ -314,9 +314,7 @@ public class QLTienDoSuaChuaController {
             util.UIComponents.baoLoiCsdl(view, ex);
         }
         boolean choChot = NghiepVuPhieu.choKhachChot(p);
-        boolean deXuat = choChot && kiemTra != null && kiemTra.getTrangThaiTienDo() == TrangThaiTienDo.DANG_SUA
-                && kiemTra.getKyThuatVien() != null
-                && kiemTra.getKyThuatVien().getMaNV().equals(PhienDangNhap.getHienTai().getMaNV());
+        boolean deXuat = choChot && duocDeXuatPhuTung(p, kiemTra);
         view.getBtnMoYeuCauPhuTung().setText(choChot ? "Đề xuất phụ tùng" : "Yêu cầu phụ tùng");
         view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan
                 && (deXuat || !choChot && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH));
@@ -324,6 +322,19 @@ public class QLTienDoSuaChuaController {
         view.getBtnCapNhatHangMuc().setVisible(!daThanhToan && !hangMucSuaHienThi.isEmpty()
                 && !choChot && !NghiepVuPhieu.dangChoKiemTra(p));
         view.getBtnCapNhatHangMuc().setEnabled(false);
+    }
+
+    private boolean duocDeXuatPhuTung(PhieuTiepNhanVaSuaChua phieu, ChiTietSuaChua_DichVu kiemTra) {
+        String maKtv = PhienDangNhap.maKyThuatVienDeLoc();
+        if (maKtv.isEmpty()) {
+            return false;
+        }
+        if (kiemTra != null) {
+            return kiemTra.getTrangThaiTienDo() == TrangThaiTienDo.DANG_SUA
+                    && kiemTra.getKyThuatVien() != null && maKtv.equals(kiemTra.getKyThuatVien().getMaNV());
+        }
+        return phieu.getTrangThai() == TrangThaiPhieu.CHO_BAO_GIA && phieu.getDanhSachDichVu().stream()
+                .anyMatch(d -> d.getKyThuatVien() != null && maKtv.equals(d.getKyThuatVien().getMaNV()));
     }
 
     private void hienBuocKiemTra(PhieuTiepNhanVaSuaChua p, ChiTietSuaChua_DichVu kiemTra, boolean khoa) {
@@ -538,7 +549,7 @@ public class QLTienDoSuaChuaController {
 
         if (NghiepVuPhieu.choKhachChot(phieuDangChon)) {
             try {
-                new BaoGiaSuaChuaController().suaPhuTung(view, phieuDangChon.getMaPhieuTNSC(), true);
+                new BaoGiaSuaChuaController().deXuatPhuTung(view, phieuDangChon.getMaPhieuTNSC());
             } catch (SQLException | IllegalArgumentException ex) {
                 hienLoiTrangThai(ex.getMessage());
             }
@@ -820,14 +831,6 @@ public class QLTienDoSuaChuaController {
             return;
         }
 
-        if (NghiepVuPhieu.choKhachChot(phieuDangChon)) {
-            try {
-                new BaoGiaSuaChuaController().suaPhuTung(view, phieuDangChon.getMaPhieuTNSC(), true);
-            } catch (SQLException | IllegalArgumentException ex) {
-                hienLoiTrangThai(ex.getMessage());
-            }
-            return;
-        }
         try {
             String maPYC = yeuCauDao.nextId();
             view.getTxtMaYeuCau().setText(maPYC);

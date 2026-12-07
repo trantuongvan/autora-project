@@ -390,6 +390,12 @@ public class TestNghiepVuTiepNhan {
         var ptDao = new dao.PhuTung_Dao();
         var dongYC = List.of(new entity.ChiTietYeuCauXuatKho(phieuYC, ptDao.findById("SKU_FLT01"), 1));
         bgDao.luuPhuTungDuKien(ma, "SKU_FLT01", 1, tho, "ktv01");
+        bgDao.luuPhuTungDuKien(ma, "SKU_BRK01", 1, tho, "ktv01");
+        bgDao.luuPhuTungDuKien(ma, "SKU_OIL01", 1, tho, "ktv01");
+        thuLoi("Lễ tân không có quyền đề xuất phụ tùng", () ->
+                bgDao.luuPhuTungDuKien(ma, "SKU_SPK01", 1, "NV0002", "NV0002"));
+        thuLoi("Không được đề xuất phụ tùng khi thiếu người được giao", () ->
+                bgDao.luuPhuTungDuKien(ma, "SKU_SPK01", 1, null, "NV0002"));
         dung("Đề xuất phụ tùng lúc kiểm tra không xuất kho", !ycDao.coYeuCauXuatKho(ma));
         thuLoi("Chưa chốt không tạo yêu cầu xuất kho", () -> ycDao.insertWithDetails(phieuYC, dongYC, "ktv01"));
         thuLoi("Chưa kiểm tra xong không trình khách", () -> trinhBaoGia(ma, bgDao));
@@ -404,12 +410,10 @@ public class TestNghiepVuTiepNhan {
 
         dung("Lễ tân bổ sung dịch vụ khi lập báo giá",
                 chiTietDao.insert(dongMoi(ma, "DV0003"), NghiepVuPhieu::trangThaiTheoTienDo));
-        bgDao.luuPhuTungDuKien(ma, "SKU_BRK01", 1, null, "NV0002");
-        bgDao.boPhuTungBaoGia(ma, "SKU_BRK01", null, "NV0002", "NV0002");
+        bgDao.boPhuTungBaoGia(ma, "SKU_OIL01", null, "NV0002", "NV0002");
         dung("Bỏ một phụ tùng trong bản nháp, giữ phụ tùng còn lại",
                 bgDao.docNhap(ma).stream().filter(entity.BaoGiaSuaChua.Dong::phuTung)
-                        .map(entity.BaoGiaSuaChua.Dong::ma).toList().equals(List.of("SKU_FLT01")));
-        bgDao.luuPhuTungDuKien(ma, "SKU_BRK01", 1, null, "NV0002");
+                        .map(entity.BaoGiaSuaChua.Dong::ma).toList().equals(List.of("SKU_BRK01", "SKU_FLT01")));
         int banCu = trinhBaoGia(ma, bgDao);
         dung("Báo giá đã trình còn chờ khách", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KHACH_XAC_NHAN);
         thuLoi("Bản đã trình vẫn chưa cho KTV sửa", () -> NghiepVuPhieu.capNhatHangMuc(ma, "DV0002",
@@ -483,6 +487,18 @@ public class TestNghiepVuTiepNhan {
                 NghiepVuPhieu.duDieuKienBanGiao(banGiaoDao.findChiTiet(maKetHop))
                 && banGiaoDao.xacNhan(maKetHop, "NV0002", "Khách")
                 && bgDao.timMoiNhat(maKetHop).dong().size() == 2);
+
+        PhieuTiepNhanVaSuaChua phieuCoDichVu = phieuMau("59A-555.55");
+        NghiepVuPhieu.tiepNhan(null, null, phieuCoDichVu, List.of(danhMuc.findById("DV0002")));
+        String maCoDichVu = phieuCoDichVu.getMaPhieuTNSC();
+        String ktvCoDichVu = chiTietDao.findByPhieu(maCoDichVu).get(0).getKyThuatVien().getMaNV();
+        bgDao.luuPhuTungDuKien(maCoDichVu, "SKU_FLT01", 1, ktvCoDichVu, ktvCoDichVu);
+        dung("Phiếu không qua kiểm tra vẫn nhận đề xuất từ KTV khi đang chờ báo giá",
+                bgDao.docNhap(maCoDichVu).stream().anyMatch(d -> "SKU_FLT01".equals(d.ma()))
+                && !ycDao.coYeuCauXuatKho(maCoDichVu));
+        trinhBaoGia(maCoDichVu, bgDao);
+        thuLoi("KTV không đổi đề xuất của phiếu không qua kiểm tra khi báo giá đã trình", () ->
+                bgDao.luuPhuTungDuKien(maCoDichVu, "SKU_FLT01", 2, ktvCoDichVu, ktvCoDichVu));
     }
 
     private static void kiemTraSwingBaoGia() throws Exception {
@@ -512,6 +528,15 @@ public class TestNghiepVuTiepNhan {
             dung("Màn chi tiết khóa cả thợ và các nút chỉnh sửa sau chốt",
                     !phieu.getTblChiTiet().isCellEditable(0, gui.ChiTietPhieuSuaChua.COT_THO)
                     && !phieu.getBtnThemDichVu().isEnabled() && !phieu.getBtnLuuPhanCong().isEnabled());
+            var dong = List.of(
+                    new entity.BaoGiaSuaChua.Dong(false, "DV0002", "Thay dầu", "NV0005", "KTV", 1, 150000),
+                    new entity.BaoGiaSuaChua.Dong(true, "SKU_FLT01", "Lọc dầu", null, null, 1, 150000));
+            phieu.hienPhuTungBaoGia(dong, true, false, true, true);
+            dung("Màn chi tiết có bảng phụ tùng riêng và nút bỏ khi báo giá còn mở",
+                    phieu.getTblPhuTung().getRowCount() == 1 && phieu.getBtnBoPhuTung().isVisible());
+            phieu.hienPhuTungBaoGia(dong, true, true, false, true);
+            dung("Bảng phụ tùng đã chốt vẫn xem được và nút bỏ bị ẩn",
+                    phieu.getTblPhuTung().getRowCount() == 1 && !phieu.getBtnBoPhuTung().isVisible());
         });
     }
 

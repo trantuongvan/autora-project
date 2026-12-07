@@ -1,16 +1,22 @@
 package controller;
 
 import com.itextpdf.text.DocumentException;
+import dao.BaoGiaSuaChua_Dao;
 import dao.ChiTietSuaChua_DichVu_Dao;
 import dao.DichVu_Dao;
+import dao.HoaDon_Dao;
 import dao.NhanVien_Dao;
 import dao.PhieuTiepNhanVaSuaChua_Dao;
+import dao.Thue_Dao;
+import entity.BaoGiaSuaChua;
 import entity.ChiTietSuaChua_DichVu;
 import entity.DichVu;
+import entity.KhuyenMai;
 import entity.NhanVien;
 import util.PhanCongTuDong;
 import util.PhienDangNhap;
 import entity.PhieuTiepNhanVaSuaChua;
+import entity.Thue;
 import entity.TrangThaiTienDo;
 import entity.VaiTro;
 import gui.ChiTietPhieuSuaChua;
@@ -42,9 +48,11 @@ public class ChiTietPhieuSuaChuaController {
     private final DichVu_Dao dichVuDao = new DichVu_Dao();
     private final NhanVien_Dao nhanVienDao = new NhanVien_Dao();
     private final BaoGiaSuaChuaController baoGiaController = new BaoGiaSuaChuaController();
+    private final BaoGiaSuaChua_Dao baoGiaDao = new BaoGiaSuaChua_Dao();
     private final NumberFormat dinhDangTien = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
     private List<ChiTietSuaChua_DichVu> danhSach = new ArrayList<>();
     private PhieuTiepNhanVaSuaChua phieu;
+    private BaoGiaSuaChua banBaoGia;
 
     public ChiTietPhieuSuaChuaController(ChiTietPhieuSuaChua view, String maPhieu, DieuHuongPhieu dieuHuong) {
         this.view = view;
@@ -63,7 +71,10 @@ public class ChiTietPhieuSuaChuaController {
         view.getBtnInPhieu().addActionListener(e -> inPhieu());
         view.getBtnQuayVe().addActionListener(e -> dieuHuong.moDanhSach());
         view.getBtnBaoGia().addActionListener(e -> moBaoGia());
-        view.getBtnPhuTungDuKien().addActionListener(e -> suaPhuTungDuKien());
+        view.getBtnBoPhuTung().addActionListener(e -> boPhuTung());
+        view.getBtnLapBanMoi().addActionListener(e -> lapBanMoi());
+        view.getTblPhuTung().getSelectionModel().addListSelectionListener(e ->
+                view.getBtnBoPhuTung().setEnabled(view.getBtnBoPhuTung().isVisible() && view.getTblPhuTung().getSelectedRow() >= 0));
         // Cảnh báo tự phân công cũ không còn đúng khi người dùng tự chọn thợ.
         view.getTblChiTiet().getColumnModel().getColumn(ChiTietPhieuSuaChua.COT_THO).getCellEditor()
                 .addCellEditorListener(new CellEditorListener() {
@@ -91,7 +102,6 @@ public class ChiTietPhieuSuaChuaController {
             view.getTxtKhachHang().setText(phieu.getXe().getKhachHang().getHoTen());
             view.getTxtSoDienThoai().setText(phieu.getXe().getKhachHang().getSoDienThoai());
             view.getTxtSoKm().setText(dinhDangTien.format(phieu.getSoKm()) + " km");
-            view.getTxtPhuTungDuKien().setText(phieu.getPhuTungDuKien());
             view.getTxtGhiChuKyThuat().setText(phieu.getGhiChuKyThuat());
             view.getCboKtvPhuTrach().getModel().setSelectedItem(thoHienThi(phieu.getNhanVienPhuTrach()));
             dao.PhieuYeuCauXuatKho_Dao yeuCauDao = new dao.PhieuYeuCauXuatKho_Dao();
@@ -102,12 +112,85 @@ public class ChiTietPhieuSuaChuaController {
             view.hienTrangThaiPhieu(NghiepVuPhieu.trangThaiHienThiKTV(phieu));
             boolean khoa = phieuDao.isKhoa(maPhieu) || phieu.isDaChotBaoGia() || phieu.isChiKiemTra();
             view.setKhoa(khoa, phieu.isDaChotBaoGia());
-            view.getBtnBaoGia().setVisible(phieu.isCanBaoGia());
-            view.getBtnBaoGia().setEnabled(khoa || !NghiepVuPhieu.dangChoKiemTra(phieu));
-            view.getBtnPhuTungDuKien().setVisible(phieu.isCanBaoGia() && !khoa);
+            hienMucBaoGia(khoa);
         } catch (SQLException ex) {
             hienLoiDuLieu(ex);
         }
+    }
+
+    private void hienMucBaoGia(boolean khoa) throws SQLException {
+        if (!phieu.isCanBaoGia()) {
+            view.hienPhuTungBaoGia(List.of(), false, true, false, false);
+            return;
+        }
+        banBaoGia = baoGiaDao.timMoiNhat(maPhieu);
+        boolean dangChoKhach = banBaoGia != null && banBaoGia.trangThai() == BaoGiaSuaChua.TrangThai.CHO_XAC_NHAN;
+        boolean duocTrinh = !NghiepVuPhieu.dangChoKiemTra(phieu);
+        List<BaoGiaSuaChua.Dong> dong = banBaoGia != null && (dangChoKhach || khoa)
+                ? banBaoGia.dong() : baoGiaDao.docNhap(maPhieu);
+        view.hienPhuTungBaoGia(dong, true, khoa, dangChoKhach, duocTrinh);
+        if (!khoa && !dangChoKhach) {
+            napTuyChonBaoGia();
+        }
+    }
+
+    private void napTuyChonBaoGia() throws SQLException {
+        JComboBox<Thue> thue = view.getCboThueBaoGia();
+        JComboBox<KhuyenMai> khuyenMai = view.getCboKhuyenMaiBaoGia();
+        Thue thueDaChon = (Thue) thue.getSelectedItem();
+        KhuyenMai kmDaChon = (KhuyenMai) khuyenMai.getSelectedItem();
+        String maThue = thueDaChon != null ? thueDaChon.getMaThue()
+                : (banBaoGia == null ? "VAT08" : banBaoGia.thue().getMaThue());
+        String maKM = khuyenMai.getItemCount() > 0 ? (kmDaChon == null ? null : kmDaChon.getMaKM())
+                : (banBaoGia == null ? null : banBaoGia.maKM());
+        thue.removeAllItems();
+        for (Thue t : new Thue_Dao().findAll()) {
+            thue.addItem(t);
+            if (maThue.equals(t.getMaThue())) {
+                thue.setSelectedItem(t);
+            }
+        }
+        khuyenMai.removeAllItems();
+        khuyenMai.addItem(null);
+        for (KhuyenMai km : new HoaDon_Dao().findKhuyenMaiHopLe()) {
+            khuyenMai.addItem(km);
+            if (km.getMaKM().equals(maKM)) {
+                khuyenMai.setSelectedItem(km);
+            }
+        }
+    }
+
+    private void boPhuTung() {
+        JTable bang = view.getTblPhuTung();
+        int hang = bang.getSelectedRow();
+        if (hang < 0) {
+            return;
+        }
+        String maSKU = (String) bang.getValueAt(hang, 0);
+        Integer phienBan = banBaoGia != null && banBaoGia.trangThai() == BaoGiaSuaChua.TrangThai.CHO_XAC_NHAN
+                ? banBaoGia.phienBan() : null;
+        if (phienBan != null && JOptionPane.showConfirmDialog(view,
+                "Bỏ phụ tùng " + bang.getValueAt(hang, 1) + "? Cần trình lại báo giá cho khách.",
+                "Bỏ phụ tùng", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        ghiGiuThayDoi(() -> {
+            PhienDangNhap nd = PhienDangNhap.getHienTai();
+            baoGiaDao.boPhuTungBaoGia(maPhieu, maSKU, phienBan, nd.getMaNV(), nd.getTenDangNhap());
+            view.getTxtGhiChuXacNhan().setText("");
+            return true;
+        });
+    }
+
+    private void lapBanMoi() {
+        if (banBaoGia == null || banBaoGia.trangThai() != BaoGiaSuaChua.TrangThai.CHO_XAC_NHAN) {
+            return;
+        }
+        ghiGiuThayDoi(() -> {
+            baoGiaDao.moLaiBaoGia(maPhieu, banBaoGia.phienBan(), PhienDangNhap.getHienTai().getTenDangNhap());
+            view.getTxtGhiChuXacNhan().setText("");
+            return true;
+        });
     }
 
     private void taiDanhMuc() throws SQLException {
@@ -300,17 +383,6 @@ public class ChiTietPhieuSuaChuaController {
             baoGiaController.moBaoGia(view, phieu);
             return true;
         });
-    }
-
-    private void suaPhuTungDuKien() {
-        try {
-            baoGiaController.suaPhuTung(view, maPhieu, false);
-            view.hienLoi(null);
-        } catch (IllegalArgumentException ex) {
-            view.hienLoi(ex.getMessage());
-        } catch (SQLException ex) {
-            hienLoiDuLieu(ex);
-        }
     }
 
     private void huyPhieu() {

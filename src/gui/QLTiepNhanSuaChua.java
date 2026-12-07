@@ -56,7 +56,6 @@ public class QLTiepNhanSuaChua extends JPanel {
     // --- Yêu cầu & dịch vụ ---
     private final JTextArea txtYeuCau = new JTextArea(3, 20);
     private final JList<DichVu> lstDichVu = new JList<>(new DefaultListModel<>());
-    private final JTextField txtPhuTungDuKien = new JTextField();
 
     // --- Phân công & trạng thái ---
     private final JComboBox<TrangThaiPhieu> cboTrangThai = new JComboBox<>(new TrangThaiPhieu[] {
@@ -92,7 +91,7 @@ public class QLTiepNhanSuaChua extends JPanel {
         add(taoThanhHanhDong(), BorderLayout.SOUTH);
         for (JTextField o : new JTextField[] {txtTraCuu, txtHoTen, txtSoDienThoai, txtDiaChi, txtEmail, txtMaSoThue, txtBienSo,
                 txtSoKhung, txtDoiXe, txtMauSon, txtSoKm, txtNgoaiThat, txtNoiThat, txtTaiSan,
-                txtPhuTungDuKien, txtDuKien}) {
+                txtDuKien}) {
             UIComponents.styleInput(o);
         }
         UIComponents.styleCombo(cboHangXe);
@@ -186,8 +185,6 @@ public class QLTiepNhanSuaChua extends JPanel {
         than.add(o("Yêu cầu ban đầu của khách", true, vungChu(txtYeuCau)));
         than.add(Box.createVerticalStrut(12));
         than.add(o("Hạng mục dịch vụ (để trống: KTV kiểm tra rồi thêm)", false, new JScrollPane(lstDichVu)));
-        than.add(Box.createVerticalStrut(12));
-        than.add(o("Phụ tùng dự kiến thay thế", false, txtPhuTungDuKien));
         return the("Yêu cầu & Hạng mục dịch vụ", Loai.CLIPBOARD, than);
     }
 
@@ -301,7 +298,7 @@ public class QLTiepNhanSuaChua extends JPanel {
 
     public void xoaTrangForm() {
         for (JTextField o : new JTextField[] {txtTraCuu, txtHoTen, txtSoDienThoai, txtDiaChi, txtEmail, txtMaSoThue, txtBienSo,
-                txtSoKhung, txtDoiXe, txtMauSon, txtSoKm, txtPhuTungDuKien, txtDuKien}) {
+                txtSoKhung, txtDoiXe, txtMauSon, txtSoKm, txtDuKien}) {
             o.setText("");
         }
         cboHangXe.setSelectedItem("");
@@ -365,7 +362,6 @@ public class QLTiepNhanSuaChua extends JPanel {
     public JTextArea getTxtGhiChu() { return txtGhiChu; }
     public JTextArea getTxtYeuCau() { return txtYeuCau; }
     public JList<DichVu> getLstDichVu() { return lstDichVu; }
-    public JTextField getTxtPhuTungDuKien() { return txtPhuTungDuKien; }
     public JComboBox<TrangThaiPhieu> getCboTrangThai() { return cboTrangThai; }
     public JRadioButton getRadThuong() { return radThuong; }
     public JRadioButton getRadKhan() { return radKhan; }

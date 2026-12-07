@@ -151,11 +151,15 @@ public class BaoGiaSuaChua_Dao {
                     if (!java.util.Objects.equals(banCho, phienBan)) {
                         throw new IllegalArgumentException("Bản báo giá đã thay đổi. Hãy mở lại báo giá hiện tại.");
                     }
-                }
-                if (maKtv != null && !coDong(c, "SELECT 1 FROM ChiTietSuaChua_DichVu "
-                        + "WHERE maPhieuTNSC = ? AND maDichVu = 'DV0000' AND trangThaiTienDo = N'Đang sửa' AND maNV_KyThuat = ?",
-                        maPhieu, maKtv)) {
-                    throw new IllegalArgumentException("Chỉ KTV được giao kiểm tra xe mới được đề xuất phụ tùng trong lúc kiểm tra.");
+                } else if (maKtv == null || !coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua p "
+                        + "JOIN ChiTietSuaChua_DichVu d ON d.maPhieuTNSC = p.maPhieuTNSC "
+                        + "JOIN TaiKhoan t ON t.maNV = d.maNV_KyThuat AND t.trangThai = 1 AND t.vaiTro = N'Kỹ thuật viên' "
+                        + "WHERE p.maPhieuTNSC = ? AND d.maNV_KyThuat = ? AND "
+                        + "((d.maDichVu = 'DV0000' AND d.trangThaiTienDo = N'Đang sửa') "
+                        + "OR (p.trangThai = N'Chờ báo giá' AND NOT EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu k "
+                        + "WHERE k.maPhieuTNSC = p.maPhieuTNSC AND k.maDichVu = 'DV0000')))", maPhieu, maKtv)) {
+                    throw new IllegalArgumentException("Chỉ KTV được phân công mới được đề xuất phụ tùng trong lúc kiểm tra "
+                            + "hoặc khi phiếu không có bước kiểm tra đang chờ lập báo giá.");
                 }
                 if (soLuong < 0) {
                     throw new IllegalArgumentException("Số lượng phải từ 0 trở lên.");
