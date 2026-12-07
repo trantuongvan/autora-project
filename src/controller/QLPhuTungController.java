@@ -46,6 +46,10 @@ public class QLPhuTungController {
         initController();
         if (chiXem) {
             view.getBtnMoThemPhuTung().setVisible(false);
+            // Bỏ cột Sửa/Xóa và con trỏ bàn tay: người chỉ xem bấm vào không làm gì cả.
+            JTable bang = view.getTblPhuTung();
+            bang.removeColumn(bang.getColumnModel().getColumn(8));
+            bang.setCursor(Cursor.getDefaultCursor());
         }
         view.getCboTinhTrangTon().setSelectedIndex(1);
         UIComponents.boLocMacDinhKhiTim(view.getTxtTimKiem(), () -> view.getCboTinhTrangTon().setSelectedIndex(0));

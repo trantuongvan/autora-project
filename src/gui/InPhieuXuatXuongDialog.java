@@ -37,7 +37,8 @@ public class InPhieuXuatXuongDialog extends JDialog {
         nen.setBorder(new EmptyBorder(20, 24, 20, 24));
 
         dungPhieu(tt);
-        nen.add(pnlPhieu, BorderLayout.CENTER);
+        // Phiếu cao gần 600: cuộn được để màn hình thấp vẫn thấy nút In và Đóng.
+        nen.add(UIComponents.cuonTrang(pnlPhieu), BorderLayout.CENTER);
 
         JPanel nut = UIComponents.trong(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         nut.add(btnDong);
@@ -50,7 +51,7 @@ public class InPhieuXuatXuongDialog extends JDialog {
         setContentPane(nen);
         pack();
         setResizable(false);
-        setLocationRelativeTo(owner);
+        UIComponents.vuaManHinh(this);
     }
 
     private void dungPhieu(ThongTinPhieu tt) {

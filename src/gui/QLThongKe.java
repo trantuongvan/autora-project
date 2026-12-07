@@ -130,7 +130,7 @@ public class QLThongKe extends JPanel {
 
         JPanel pnlControls = UIComponents.trong(new BorderLayout(12, 0));
 
-        JPanel pnlLeftControls = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel pnlLeftControls = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 6, 8));
         btnLocNgay = taoNutKyNhanh("Ngày", false);
         btnLocTuan = taoNutKyNhanh("Tuần", false);
         btnLocThang = taoNutKyNhanh("Tháng", true);
@@ -141,13 +141,11 @@ public class QLThongKe extends JPanel {
         pnlLeftControls.add(btnLocNam);
 
         pnlLeftControls.add(Box.createHorizontalStrut(8));
-        pnlLeftControls.add(UIComponents.label("Từ ngày", UIConstants.FONT_FORM_LABEL.deriveFont(13f), UIConstants.TEXT_MUTED));
+        // Nhãn đi cùng ô ngày: khi hàng lọc xuống dòng thì nhãn không bị bỏ lại dòng trên.
         txtTuNgay = taoOThoiGian("01/10/2026");
-        pnlLeftControls.add(txtTuNgay);
-
-        pnlLeftControls.add(UIComponents.label("Đến ngày", UIConstants.FONT_FORM_LABEL.deriveFont(13f), UIConstants.TEXT_MUTED));
+        pnlLeftControls.add(nhanVaO("Từ ngày", txtTuNgay));
         txtDenNgay = taoOThoiGian("31/10/2026");
-        pnlLeftControls.add(txtDenNgay);
+        pnlLeftControls.add(nhanVaO("Đến ngày", txtDenNgay));
 
         btnXemBaoCao = UIComponents.nutChinh("Xem báo cáo", UIConstants.ROLE_RECEPTION);
         pnlLeftControls.add(btnXemBaoCao);
@@ -160,7 +158,7 @@ public class QLThongKe extends JPanel {
         pnlRightControls.add(btnXuatPDF);
         pnlRightControls.add(btnIn);
 
-        pnlControls.add(pnlLeftControls, BorderLayout.WEST);
+        pnlControls.add(pnlLeftControls, BorderLayout.CENTER);
         pnlControls.add(pnlRightControls, BorderLayout.EAST);
         cardFilter.add(pnlControls, BorderLayout.CENTER);
 
@@ -465,6 +463,13 @@ public class QLThongKe extends JPanel {
                 new EmptyBorder(7, 10, 7, 10)
         ));
         return t;
+    }
+
+    private static JPanel nhanVaO(String nhan, JComponent o) {
+        JPanel p = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        p.add(UIComponents.label(nhan, UIConstants.FONT_FORM_LABEL.deriveFont(13f), UIConstants.TEXT_MUTED));
+        p.add(o);
+        return p;
     }
 
     private JButton taoNutVien(String text) {

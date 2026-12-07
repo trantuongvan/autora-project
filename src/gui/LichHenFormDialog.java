@@ -29,7 +29,7 @@ public class LichHenFormDialog extends JDialog {
     public LichHenFormDialog(Window owner, String tenKhach, List<Xe> xeCuaKhach) {
         super(owner, "Thêm lịch hẹn", ModalityType.APPLICATION_MODAL);
         setSize(480, 400);
-        setLocationRelativeTo(owner);
+        UIComponents.vuaManHinh(this);
         setLayout(new BorderLayout());
 
         UIComponents.styleInput(txtThoiGian);

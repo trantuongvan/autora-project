@@ -86,7 +86,7 @@ public class QLHoSoXe extends JPanel {
         timKiem.setPreferredSize(new Dimension(460, 40));
         txtTimKiem = timKiem.getTextField();
         JPanel hangTim = UIComponents.trong(new BorderLayout());
-        JPanel trai = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel trai = UIComponents.trong(new UIComponents.DongTuXuong(FlowLayout.LEFT, 8, 8));
         trai.add(timKiem);
         cboLocHang.addItem(TAT_CA_HANG);
         for (String hang : HANG_DONG.keySet()) cboLocHang.addItem(hang);
@@ -94,7 +94,7 @@ public class QLHoSoXe extends JPanel {
         cboLocHang.setPreferredSize(new Dimension(180, 40));
         trai.add(cboLocHang);
         trai.add(btnTaiDuLieu);
-        hangTim.add(trai, BorderLayout.WEST);
+        hangTim.add(trai, BorderLayout.CENTER);
         hangTim.add(UIComponents.label("Bấm vào dòng để hiện hồ sơ lên biểu mẫu", UIConstants.FONT_BODY.deriveFont(13f), UIConstants.TEXT_MUTED), BorderLayout.EAST);
         noiDung.them(hangTim, 18);
 

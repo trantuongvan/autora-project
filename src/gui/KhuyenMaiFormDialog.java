@@ -50,7 +50,6 @@ public class KhuyenMaiFormDialog extends JDialog {
     public KhuyenMaiFormDialog(Window owner) {
         super(owner, "Tạo / Sửa chương trình khuyến mãi", ModalityType.APPLICATION_MODAL);
         setSize(720, 860);
-        setLocationRelativeTo(owner);
         setLayout(new BorderLayout());
 
         nhomHinhThuc.add(radPhanTram);
@@ -92,6 +91,7 @@ public class KhuyenMaiFormDialog extends JDialog {
 
         add(UIComponents.cuonTrang(noiDung), BorderLayout.CENTER);
         add(taoThanhNut(), BorderLayout.SOUTH);
+        UIComponents.vuaManHinh(this);
 
         btnHuy.addActionListener(e -> dispose());
         // Enter không lưu, chỉ Escape đóng hộp thoại
