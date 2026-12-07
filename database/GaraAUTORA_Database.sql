@@ -180,7 +180,7 @@ CREATE TABLE PhieuTiepNhanVaSuaChua (
     uuTien NVARCHAR(20) NOT NULL DEFAULT N'Thường', -- 'Thường', 'Khẩn'
     thoiGianTiepNhan DATETIME DEFAULT GETDATE(),
     thoiGianDuKien DATETIME,
-    trangThai NVARCHAR(50) DEFAULT N'Chờ kiểm tra', -- 'Chờ kiểm tra', 'Đang sửa', 'Chờ phụ tùng', 'Hoàn thành', 'Đã hủy'
+    trangThai NVARCHAR(50) DEFAULT N'Chờ kiểm tra',
     bienSo VARCHAR(20) NOT NULL,
     maNV_LapPhieu VARCHAR(20) NOT NULL,
     maNV_PhuTrach VARCHAR(20) NULL,

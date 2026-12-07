@@ -415,6 +415,11 @@ public class TestNghiepVuTiepNhan {
                 bgDao.docNhap(ma).stream().filter(entity.BaoGiaSuaChua.Dong::phuTung)
                         .map(entity.BaoGiaSuaChua.Dong::ma).toList().equals(List.of("SKU_BRK01", "SKU_FLT01")));
         int banCu = trinhBaoGia(ma, bgDao);
+        thuLoi("Bản xem trước mở song song không được ghi đè báo giá đã trình", () -> trinhBaoGia(ma, bgDao));
+        dung("Trình lại bị chặn thì giữ nguyên phiên bản đang chờ", bgDao.timMoiNhat(ma).phienBan() == banCu);
+        dung("Lưu phân công không đổi hạng mục thì giữ hiệu lực báo giá",
+                chiTietDao.luuPhanCong(ma, chiTietDao.findByPhieu(ma), tho, "Thay lọc dầu", "NV0002")
+                && bgDao.timMoiNhat(ma).trangThai() == entity.BaoGiaSuaChua.TrangThai.CHO_XAC_NHAN);
         dung("Báo giá đã trình còn chờ khách", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_KHACH_XAC_NHAN);
         thuLoi("Bản đã trình vẫn chưa cho KTV sửa", () -> NghiepVuPhieu.capNhatHangMuc(ma, "DV0002",
                 TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA, nguoiSua, "ktv01"));
@@ -455,6 +460,10 @@ public class TestNghiepVuTiepNhan {
         dung("Chỉ gửi SKU và số lượng khách chốt, chưa trừ tồn",
                 dongTuDong.size() == 1 && "SKU_FLT01".equals(dongTuDong.get(0).getPhuTung().getMaSKU())
                 && dongTuDong.get(0).getSoLuong() == 1 && ptDao.findById("SKU_FLT01").getSoLuongTon() == tonTruoc);
+        var tomTatKho = ycDao.tomTatTheoPhieuSuaChua(ma);
+        dung("Màn KTV nhận đúng yêu cầu và số lượng của phiếu",
+                tomTatKho.size() == 1 && maTuDongBanDau.equals(tomTatKho.get(0).ma())
+                && tomTatKho.get(0).phuTung().equals(dongTuDong.get(0).getPhuTung().getTenPhuTung() + " x1"));
         thuLoi("Chốt lần hai bị chặn", () -> bgDao.ghiNhanPhanHoi(ma, banMoi, true, "NV0002", "NV0002", ""));
         dung("Đối soát không gửi lại phiếu đang chờ xuất", ycDao.doiSoatBaoGia(ma, "NV0004") == null);
 

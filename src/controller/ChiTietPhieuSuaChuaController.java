@@ -7,6 +7,7 @@ import dao.DichVu_Dao;
 import dao.HoaDon_Dao;
 import dao.NhanVien_Dao;
 import dao.PhieuTiepNhanVaSuaChua_Dao;
+import dao.PhieuYeuCauXuatKho_Dao;
 import dao.Thue_Dao;
 import entity.BaoGiaSuaChua;
 import entity.ChiTietSuaChua_DichVu;
@@ -17,6 +18,7 @@ import util.PhanCongTuDong;
 import util.PhienDangNhap;
 import entity.PhieuTiepNhanVaSuaChua;
 import entity.Thue;
+import entity.TrangThaiPhieu;
 import entity.TrangThaiTienDo;
 import entity.VaiTro;
 import gui.ChiTietPhieuSuaChua;
@@ -49,6 +51,7 @@ public class ChiTietPhieuSuaChuaController {
     private final NhanVien_Dao nhanVienDao = new NhanVien_Dao();
     private final BaoGiaSuaChuaController baoGiaController = new BaoGiaSuaChuaController();
     private final BaoGiaSuaChua_Dao baoGiaDao = new BaoGiaSuaChua_Dao();
+    private final PhieuYeuCauXuatKho_Dao yeuCauDao = new PhieuYeuCauXuatKho_Dao();
     private final NumberFormat dinhDangTien = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
     private List<ChiTietSuaChua_DichVu> danhSach = new ArrayList<>();
     private PhieuTiepNhanVaSuaChua phieu;
@@ -95,8 +98,13 @@ public class ChiTietPhieuSuaChuaController {
                 dieuHuong.moDanhSach();
                 return;
             }
-            taiDanhMuc();
-            taiDanhSachTho();
+            boolean coHoaDon = yeuCauDao.kiemTraTonTaiHoaDonHopLe(maPhieu);
+            boolean khoa = coHoaDon || phieu.isDaChotBaoGia() || phieu.isChiKiemTra()
+                    || phieu.getTrangThai() == TrangThaiPhieu.DA_HUY;
+            if (!khoa) {
+                taiDanhMuc();
+                taiDanhSachTho();
+            }
             view.getTxtBienSo().setText(phieu.getXe().getBienSo());
             view.getTxtXe().setText(phieu.getTenXe());
             view.getTxtKhachHang().setText(phieu.getXe().getKhachHang().getHoTen());
@@ -104,13 +112,11 @@ public class ChiTietPhieuSuaChuaController {
             view.getTxtSoKm().setText(dinhDangTien.format(phieu.getSoKm()) + " km");
             view.getTxtGhiChuKyThuat().setText(phieu.getGhiChuKyThuat());
             view.getCboKtvPhuTrach().getModel().setSelectedItem(thoHienThi(phieu.getNhanVienPhuTrach()));
-            dao.PhieuYeuCauXuatKho_Dao yeuCauDao = new dao.PhieuYeuCauXuatKho_Dao();
             view.getThanhTienTrinh().setHienTai(NghiepVuPhieu.buocTienTrinh(
-                    yeuCauDao.kiemTraTonTaiHoaDonHopLe(maPhieu), phieu.isDaChotBaoGia() || yeuCauDao.coYeuCauXuatKho(maPhieu)));
+                    coHoaDon, !coHoaDon && (phieu.isDaChotBaoGia() || yeuCauDao.coYeuCauXuatKho(maPhieu))));
             hienDanhSach();
             phieu.setDanhSachDichVu(danhSach);
             view.hienTrangThaiPhieu(NghiepVuPhieu.trangThaiHienThiKTV(phieu));
-            boolean khoa = phieuDao.isKhoa(maPhieu) || phieu.isDaChotBaoGia() || phieu.isChiKiemTra();
             view.setKhoa(khoa, phieu.isDaChotBaoGia());
             hienMucBaoGia(khoa);
         } catch (SQLException ex) {

@@ -204,6 +204,9 @@ public class BaoGiaSuaChua_Dao {
             try {
                 khoaPhieuBaoGia(c, maPhieu);
                 kiemTraNguoiLap(c, maNV);
+                if (coDong(c, "SELECT 1 FROM BaoGiaSuaChua WHERE maPhieuTNSC = ? AND trangThai = 'CHO_XAC_NHAN'", maPhieu)) {
+                    throw new IllegalArgumentException("Phiếu đã có bản báo giá chờ khách xác nhận. Hãy mở lại báo giá hiện tại.");
+                }
                 if (coDong(c, "SELECT 1 FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = ? "
                         + "AND maDichVu = 'DV0000' AND trangThaiTienDo <> N'Hoàn thành'", maPhieu)) {
                     throw new IllegalArgumentException("Hãy kết thúc kiểm tra xe trước khi trình báo giá.");
@@ -212,14 +215,13 @@ public class BaoGiaSuaChua_Dao {
                 if (!dong.equals(duLieuHienThi)) {
                     throw new IllegalArgumentException("Nội dung hoặc giá vừa thay đổi. Hãy mở lại báo giá để xem số tiền mới.");
                 }
-                HoaDon tien = tinhTien.apply(dong);
-                if (dong.isEmpty() || dong.stream().noneMatch(d -> !d.phuTung())
+                if (dong.stream().noneMatch(d -> !d.phuTung())
                         || dong.stream().anyMatch(Dong::phuTung) && dong.stream().noneMatch(d -> !d.phuTung()
                                 && !DichVu.MA_KIEM_TRA_TONG_QUAT.equals(d.ma()))) {
                     throw new IllegalArgumentException("Báo giá cần ít nhất một dịch vụ. Phụ tùng chỉ dùng cho hạng mục sửa.");
                 }
+                HoaDon tien = tinhTien.apply(dong);
                 String maKM = tien.getKhuyenMai() == null ? null : tien.getKhuyenMai().getMaKM();
-                huyBanCho(c, maPhieu);
                 int phienBan;
                 try (PreparedStatement s = c.prepareStatement("SELECT COALESCE(MAX(phienBan), 0) + 1 FROM BaoGiaSuaChua WHERE maPhieuTNSC = ?")) {
                     s.setString(1, maPhieu);

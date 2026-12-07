@@ -20,7 +20,16 @@ import java.util.function.Function;
 public class PhieuYeuCauXuatKho_Dao {
     private static final String THIEU_YEU_CAU_BAO_GIA = "p.canBaoGia = 1 AND p.chiKiemTra = 0 AND "
             + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED + " AND " + BaoGiaSuaChua_Dao.CO_PHU_TUNG_CHUA_XUAT
+            + " AND EXISTS (SELECT 1 FROM BaoGiaSuaChua b JOIN ChiTietBaoGia d "
+            + "ON d.maPhieuTNSC = b.maPhieuTNSC AND d.phienBan = b.phienBan "
+            + "WHERE b.maPhieuTNSC = p.maPhieuTNSC AND b.trangThai = 'DA_CHOT' "
+            + "AND d.loai = 'D' AND d.maHangMuc <> 'DV0000' AND d.maTho IS NOT NULL)"
             + " AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y WHERE y.maPhieuTNSC = p.maPhieuTNSC)";
+    private static final String TOM_TAT_PHU_TUNG =
+            "COALESCE(STUFF((SELECT N', ' + p.tenPhuTung + N' x' + CONVERT(NVARCHAR(12), ct.soLuong) "
+            + "FROM ChiTietYeuCauXuatKho ct JOIN PhuTung p ON p.maSKU = ct.maSKU "
+            + "WHERE ct.maPhieuYC = y.maPhieuYC ORDER BY ct.maSKU FOR XML PATH(''), TYPE)"
+            + ".value('.', 'NVARCHAR(MAX)'), 1, 2, ''), N'---')";
 
     /** Ghi trạng thái do tầng nghiệp vụ chọn khi yêu cầu cuối cùng của phiếu đã được xử lý. */
     private void capNhatSauXuatKho(Connection c, String maPhieu, Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra)
@@ -261,21 +270,33 @@ public class PhieuYeuCauXuatKho_Dao {
     }
 
     public String getTomTatPhuTungYeuCau(String maPhieuYC) throws SQLException {
-        String sql = "SELECT pt.tenPhuTung, ct.soLuong "
-                + "FROM ChiTietYeuCauXuatKho ct JOIN PhuTung pt ON pt.maSKU = ct.maSKU "
-                + "WHERE ct.maPhieuYC = ?";
-        StringBuilder sb = new StringBuilder();
+        String sql = "SELECT " + TOM_TAT_PHU_TUNG + " FROM PhieuYeuCauXuatKho y WHERE y.maPhieuYC = ?";
         try (Connection c = ConnectDB.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, maPhieuYC);
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    if (sb.length() > 0) sb.append(", ");
-                    sb.append(rs.getString("tenPhuTung")).append(" x").append(rs.getInt("soLuong"));
+                return rs.next() ? rs.getString(1) : "---";
+            }
+        }
+    }
+
+    public record TomTatYeuCau(String ma, TrangThaiYeuCauXuat trangThai, String phuTung, String lyDoTuChoi) {}
+
+    public List<TomTatYeuCau> tomTatTheoPhieuSuaChua(String maPhieu) throws SQLException {
+        String sql = "SELECT y.maPhieuYC, y.trangThai, y.lyDoTuChoi, " + TOM_TAT_PHU_TUNG + " AS phuTung "
+                + "FROM PhieuYeuCauXuatKho y WHERE y.maPhieuTNSC = ? "
+                + "ORDER BY y.ngayYeuCau DESC, y.maPhieuYC DESC";
+        List<TomTatYeuCau> ketQua = new ArrayList<>();
+        try (Connection c = ConnectDB.getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
+            s.setString(1, maPhieu);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    ketQua.add(new TomTatYeuCau(r.getString("maPhieuYC"), TrangThaiYeuCauXuat.fromDb(r.getString("trangThai")),
+                            r.getString("phuTung"), r.getString("lyDoTuChoi")));
                 }
             }
         }
-        return sb.length() > 0 ? sb.toString() : "---";
+        return ketQua;
     }
 
     public List<ChiTietYeuCauXuatKho> getChiTietByMaPhieuYC(String maPhieuYC) throws SQLException {
@@ -330,10 +351,6 @@ public class PhieuYeuCauXuatKho_Dao {
 
     public boolean insertWithDetails(PhieuYeuCauXuatKho phieu, List<ChiTietYeuCauXuatKho> chiTietList,
             String tenDangNhap) throws SQLException {
-        if (kiemTraTonTaiHoaDonHopLe(phieu.getPhieu().getMaPhieuTNSC())) {
-            throw new SQLException("Phiếu sửa chữa " + phieu.getPhieu().getMaPhieuTNSC() + " đã có hóa đơn còn hiệu lực, không thể tạo thêm yêu cầu phụ tùng!");
-        }
-
         String sqlPhieu = "INSERT INTO PhieuYeuCauXuatKho(maPhieuYC, ngayYeuCau, ngayXuat, trangThai, maPhieuTNSC, maNV_KyThuat, maNV_ThuKho) "
                 + "VALUES(?, ?, ?, ?, ?, ?, ?)";
         String sqlChiTiet = "INSERT INTO ChiTietYeuCauXuatKho(maPhieuYC, maSKU, soLuong) VALUES(?, ?, ?)";
@@ -399,11 +416,6 @@ public class PhieuYeuCauXuatKho_Dao {
 
     public boolean duyetXuatKho(String maPhieuYC, String maPhieuTNSC, String maNVThuKho,
             List<ChiTietYeuCauXuatKho> chiTietList, String tenDangNhap, Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra) throws SQLException {
-        // Chặn ngay ở tầng DAO nếu phiếu sửa chữa đã có hóa đơn hợp lệ (khác 'Đã hủy')
-        if (kiemTraTonTaiHoaDonHopLe(maPhieuTNSC)) {
-            throw new SQLException("Phiếu sửa chữa " + maPhieuTNSC + " đã có hóa đơn còn hiệu lực. Vui lòng hủy hóa đơn trước khi duyệt xuất kho!");
-        }
-
         // Xuất thêm cùng mã cho phiếu: cộng số lượng, giữ giá của lần xuất đầu để hóa đơn không đổi giá phần đã xuất.
         String sqlUpsertCTPT = "IF EXISTS (SELECT 1 FROM ChiTietSuaChua_PhuTung WHERE maPhieuTNSC = ? AND maSKU = ?) "
                 + "UPDATE ChiTietSuaChua_PhuTung SET soLuongSuDung = soLuongSuDung + ? WHERE maPhieuTNSC = ? AND maSKU = ? "

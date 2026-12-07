@@ -264,7 +264,6 @@ public class PhieuTiepNhanVaSuaChua_Dao {
                     connection.rollback();
                     return false;
                 }
-                BaoGiaSuaChua_Dao.huyBanCho(connection, ma);
                 connection.commit();
                 return true;
             } catch (SQLException | RuntimeException ex) {

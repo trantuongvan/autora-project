@@ -193,24 +193,29 @@ public class ChiTietSuaChua_DichVu_Dao {
                 boolean khoaTienCong = canBaoGia || BaoGiaSuaChua_Dao.coDong(connection,
                         "SELECT 1 FROM TaiKhoan WHERE tenDangNhap = ? AND vaiTro = N'Lễ tân'", tenDangNhap);
                 NhatKy_Dao nhatKy = new NhatKy_Dao();
+                boolean doiNoiDungBaoGia = false;
                 for (ChiTietSuaChua_DichVu d : dong) {
                     doc.setString(1, maPhieu);
                     doc.setString(2, d.getDichVu().getMaDichVu());
                     double cu;
                     String maTho = d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV();
+                    boolean doiTho;
                     try (ResultSet rs = doc.executeQuery()) {
                         if (!rs.next()) {
                             connection.rollback();
                             return false;
                         }
                         cu = rs.getDouble(1);
-                        if (canBaoGia && DichVu.MA_KIEM_TRA_TONG_QUAT.equals(d.getDichVu().getMaDichVu())
-                                && !TrangThaiTienDo.CHO_SUA.getText().equals(rs.getString("trangThaiTienDo"))
-                                && !java.util.Objects.equals(maTho, rs.getString("maNV_KyThuat"))) {
+                        doiTho = !java.util.Objects.equals(maTho, rs.getString("maNV_KyThuat"));
+                        if (doiTho && canBaoGia && DichVu.MA_KIEM_TRA_TONG_QUAT.equals(d.getDichVu().getMaDichVu())
+                                && !TrangThaiTienDo.CHO_SUA.getText().equals(rs.getString("trangThaiTienDo"))) {
                             throw new IllegalArgumentException("Không đổi người kiểm tra sau khi đã bắt đầu kiểm tra.");
                         }
                     }
                     double tienCong = khoaTienCong ? cu : d.getTienCongThucTe();
+                    if (!doiTho && cu == tienCong) {
+                        continue;
+                    }
                     ghi.setDouble(1, tienCong);
                     ghi.setString(2, maTho);
                     ghi.setString(3, maPhieu);
@@ -219,6 +224,7 @@ public class ChiTietSuaChua_DichVu_Dao {
                         connection.rollback();
                         return false;
                     }
+                    doiNoiDungBaoGia = true;
                     if (cu != tienCong) {
                         nhatKy.ghi(connection, tenDangNhap, "Sửa tiền công", maPhieu + " / " + d.getDichVu().getMaDichVu(),
                                 String.valueOf((long) cu), String.valueOf((long) d.getTienCongThucTe()));
@@ -228,7 +234,9 @@ public class ChiTietSuaChua_DichVu_Dao {
                     connection.rollback();
                     return false;
                 }
-                BaoGiaSuaChua_Dao.huyBanCho(connection, maPhieu);
+                if (doiNoiDungBaoGia) {
+                    BaoGiaSuaChua_Dao.huyBanCho(connection, maPhieu);
+                }
                 connection.commit();
                 return true;
             } catch (SQLException | RuntimeException ex) {

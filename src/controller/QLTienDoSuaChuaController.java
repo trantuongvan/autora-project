@@ -597,11 +597,8 @@ public class QLTienDoSuaChuaController {
     private void xemYeuCauXuatKho(String maPhieu) throws SQLException {
         yeuCauDao.khoiPhucYeuCauChuaTao(maPhieu);
         DefaultTableModel model = UIComponents.modelKhongSua("Mã yêu cầu", "Trạng thái", "Phụ tùng", "Lý do từ chối");
-        for (PhieuYeuCauXuatKho yc : yeuCauDao.searchYeuCauThongMinh(maPhieu, null)) {
-            if (maPhieu.equals(yc.getPhieu().getMaPhieuTNSC())) {
-                model.addRow(new Object[]{yc.getMaPhieuYC(), yc.getTrangThai(),
-                        yeuCauDao.getTomTatPhuTungYeuCau(yc.getMaPhieuYC()), yc.getLyDoTuChoi()});
-            }
+        for (var yc : yeuCauDao.tomTatTheoPhieuSuaChua(maPhieu)) {
+            model.addRow(new Object[]{yc.ma(), yc.trangThai(), yc.phuTung(), yc.lyDoTuChoi()});
         }
         if (model.getRowCount() == 0) {
             JOptionPane.showMessageDialog(view, "Phiếu chưa có yêu cầu xuất kho.", "Yêu cầu xuất kho", JOptionPane.INFORMATION_MESSAGE);
