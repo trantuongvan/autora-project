@@ -10,6 +10,7 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.MatteBorder;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -106,8 +107,14 @@ public class TrangChuLeTan extends JPanel {
         UIComponents.styleTable(tblDanhSach);
         tblDanhSach.getColumnModel().getColumn(0).setCellRenderer(new CellRenderer(UIConstants.FONT_FORM_LABEL.deriveFont(14f), null));
         tblDanhSach.getColumnModel().getColumn(4).setCellRenderer(new BadgeRenderer(TrangChuLeTan::mauTrangThai));
-        tblDanhSach.getColumnModel().getColumn(5).setCellRenderer(new CellRenderer(UIConstants.FONT_FORM_LABEL.deriveFont(14f), s -> UIConstants.PRIMARY));
+        TableColumn cotThaoTac = tblDanhSach.getColumnModel().getColumn(COT_THAO_TAC);
+        CellRenderer hienThaoTac = new CellRenderer(UIConstants.FONT_FORM_LABEL.deriveFont(14f), s -> UIConstants.PRIMARY);
+        cotThaoTac.setCellRenderer(hienThaoTac);
         UIComponents.datDoRong(tblDanhSach, 150, 110, 180, 190, 190, 120);
+        // Giữ đủ chỗ cho nhãn thao tác dài nhất khi bảng tự co theo cửa sổ.
+        Component nhanLapHoaDon = hienThaoTac.getTableCellRendererComponent(
+                tblDanhSach, LAP_HOA_DON, false, false, 0, COT_THAO_TAC);
+        cotThaoTac.setMinWidth(nhanLapHoaDon.getPreferredSize().width + tblDanhSach.getColumnModel().getColumnMargin());
         theBang.add(UIComponents.cuonBang(tblDanhSach), BorderLayout.CENTER);
 
         // --- Chân bảng ---
