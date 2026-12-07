@@ -56,6 +56,8 @@ public class ChiTietPhieuSuaChuaController {
     private List<ChiTietSuaChua_DichVu> danhSach = new ArrayList<>();
     private PhieuTiepNhanVaSuaChua phieu;
     private BaoGiaSuaChua banBaoGia;
+    private boolean dangNapKhuyenMai;
+    private boolean tuChonKhuyenMai;
 
     public ChiTietPhieuSuaChuaController(ChiTietPhieuSuaChua view, String maPhieu, DieuHuongPhieu dieuHuong) {
         this.view = view;
@@ -76,6 +78,11 @@ public class ChiTietPhieuSuaChuaController {
         view.getBtnBaoGia().addActionListener(e -> moBaoGia());
         view.getBtnBoPhuTung().addActionListener(e -> boPhuTung());
         view.getBtnLapBanMoi().addActionListener(e -> lapBanMoi());
+        view.getCboKhuyenMaiBaoGia().addActionListener(e -> {
+            if (!dangNapKhuyenMai) {
+                tuChonKhuyenMai = true;
+            }
+        });
         view.getTblPhuTung().getSelectionModel().addListSelectionListener(e ->
                 view.getBtnBoPhuTung().setEnabled(view.getBtnBoPhuTung().isVisible() && view.getTblPhuTung().getSelectedRow() >= 0));
         // Cảnh báo tự phân công cũ không còn đúng khi người dùng tự chọn thợ.
@@ -136,19 +143,17 @@ public class ChiTietPhieuSuaChuaController {
                 ? banBaoGia.dong() : baoGiaDao.docNhap(maPhieu);
         view.hienPhuTungBaoGia(dong, true, khoa, dangChoKhach, duocTrinh);
         if (!khoa && !dangChoKhach) {
-            napTuyChonBaoGia();
+            napTuyChonBaoGia(dong);
         }
     }
 
-    private void napTuyChonBaoGia() throws SQLException {
+    private void napTuyChonBaoGia(List<BaoGiaSuaChua.Dong> dong) throws SQLException {
         JComboBox<Thue> thue = view.getCboThueBaoGia();
         JComboBox<KhuyenMai> khuyenMai = view.getCboKhuyenMaiBaoGia();
         Thue thueDaChon = (Thue) thue.getSelectedItem();
         KhuyenMai kmDaChon = (KhuyenMai) khuyenMai.getSelectedItem();
         String maThue = thueDaChon != null ? thueDaChon.getMaThue()
                 : (banBaoGia == null ? "VAT08" : banBaoGia.thue().getMaThue());
-        String maKM = khuyenMai.getItemCount() > 0 ? (kmDaChon == null ? null : kmDaChon.getMaKM())
-                : (banBaoGia == null ? null : banBaoGia.maKM());
         thue.removeAllItems();
         for (Thue t : new Thue_Dao().findAll()) {
             thue.addItem(t);
@@ -156,13 +161,23 @@ public class ChiTietPhieuSuaChuaController {
                 thue.setSelectedItem(t);
             }
         }
-        khuyenMai.removeAllItems();
-        khuyenMai.addItem(null);
-        for (KhuyenMai km : new HoaDon_Dao().findKhuyenMaiHopLe()) {
-            khuyenMai.addItem(km);
-            if (km.getMaKM().equals(maKM)) {
-                khuyenMai.setSelectedItem(km);
+        List<KhuyenMai> hopLe = new HoaDon_Dao().findKhuyenMaiHopLe();
+        KhuyenMai chon = kmDaChon == null ? null : hopLe.stream()
+                .filter(km -> km.getMaKM().equals(kmDaChon.getMaKM())).findFirst().orElse(null);
+        if (!tuChonKhuyenMai || (kmDaChon != null && chon == null)) {
+            tuChonKhuyenMai = false;
+            chon = BaoGiaSuaChuaController.khuyenMaiTotNhat(hopLe, dong);
+        }
+        dangNapKhuyenMai = true;
+        try {
+            khuyenMai.removeAllItems();
+            khuyenMai.addItem(null);
+            for (KhuyenMai km : hopLe) {
+                khuyenMai.addItem(km);
             }
+            khuyenMai.setSelectedItem(chon);
+        } finally {
+            dangNapKhuyenMai = false;
         }
     }
 
@@ -386,7 +401,7 @@ public class ChiTietPhieuSuaChuaController {
             return;
         }
         ghi(() -> {
-            baoGiaController.moBaoGia(view, phieu);
+            baoGiaController.moBaoGia(view, phieu, tuChonKhuyenMai);
             return true;
         });
     }
