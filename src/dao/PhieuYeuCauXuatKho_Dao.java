@@ -18,6 +18,10 @@ import java.util.Map;
 import java.util.function.Function;
 
 public class PhieuYeuCauXuatKho_Dao {
+    private static final String THIEU_YEU_CAU_BAO_GIA = "p.canBaoGia = 1 AND p.chiKiemTra = 0 AND "
+            + PhieuTiepNhanVaSuaChua_Dao.NOT_LOCKED + " AND " + BaoGiaSuaChua_Dao.CO_PHU_TUNG_CHUA_XUAT
+            + " AND NOT EXISTS (SELECT 1 FROM PhieuYeuCauXuatKho y WHERE y.maPhieuTNSC = p.maPhieuTNSC)";
+
     /** Ghi trạng thái do tầng nghiệp vụ chọn khi yêu cầu cuối cùng của phiếu đã được xử lý. */
     private void capNhatSauXuatKho(Connection c, String maPhieu, Function<PhieuTiepNhanVaSuaChua, TrangThaiPhieu> trangThaiSauKiemTra)
             throws SQLException {
@@ -133,15 +137,7 @@ public class PhieuYeuCauXuatKho_Dao {
                     throw new IllegalArgumentException("Chỉ thủ kho hoặc chủ cửa hàng được gửi lại yêu cầu tự tạo.");
                 }
                 kiemTraPhieuDuocXuat(c, maPhieu);
-                BaoGiaSuaChua ban = BaoGiaSuaChua_Dao.doc(c, maPhieu, true);
-                String maYC = ban == null ? null : taoTheoBaoGia(c, maPhieu, ban, tenDangNhap);
-                if (maYC != null) {
-                    try (PreparedStatement s = c.prepareStatement(
-                            "UPDATE PhieuTiepNhanVaSuaChua SET trangThai = N'Chờ phụ tùng' WHERE maPhieuTNSC = ?")) {
-                        s.setString(1, maPhieu);
-                        s.executeUpdate();
-                    }
-                }
+                String maYC = guiThieuTheoBaoGia(c, maPhieu, tenDangNhap);
                 c.commit();
                 return maYC;
             } catch (SQLException | RuntimeException ex) {
@@ -149,6 +145,58 @@ public class PhieuYeuCauXuatKho_Dao {
                 throw ex;
             }
         }
+    }
+
+    /**
+     * Phục hồi báo giá cũ đã chốt còn thiếu vật tư và chưa từng có yêu cầu.
+     * Phiếu kho đã từ chối vẫn phải được thủ kho gửi lại bằng thao tác riêng.
+     */
+    public int khoiPhucYeuCauChuaTao(String maPhieuCanKiemTra) throws SQLException {
+        String sql = "SELECT p.maPhieuTNSC FROM PhieuTiepNhanVaSuaChua p WHERE " + THIEU_YEU_CAU_BAO_GIA
+                + (maPhieuCanKiemTra == null ? "" : " AND p.maPhieuTNSC = ?");
+        List<String> danhSach = new ArrayList<>();
+        try (Connection c = ConnectDB.getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
+            if (maPhieuCanKiemTra != null) {
+                s.setString(1, maPhieuCanKiemTra);
+            }
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    danhSach.add(r.getString(1));
+                }
+            }
+        }
+        int daTao = 0;
+        for (String maPhieu : danhSach) {
+            try (Connection c = ConnectDB.getConnection()) {
+                c.setAutoCommit(false);
+                try {
+                    if (PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(c, maPhieu)
+                            && BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua p "
+                                    + "WHERE p.maPhieuTNSC = ? AND " + THIEU_YEU_CAU_BAO_GIA, maPhieu)
+                            && guiThieuTheoBaoGia(c, maPhieu, "HE_THONG") != null) {
+                        daTao++;
+                    }
+                    c.commit();
+                } catch (SQLException | RuntimeException ex) {
+                    c.rollback();
+                    throw ex;
+                }
+            }
+        }
+        return daTao;
+    }
+
+    private static String guiThieuTheoBaoGia(Connection c, String maPhieu, String tenDangNhap) throws SQLException {
+        BaoGiaSuaChua ban = BaoGiaSuaChua_Dao.doc(c, maPhieu, true);
+        String maYC = ban == null ? null : taoTheoBaoGia(c, maPhieu, ban, tenDangNhap);
+        if (maYC != null) {
+            try (PreparedStatement s = c.prepareStatement(
+                    "UPDATE PhieuTiepNhanVaSuaChua SET trangThai = N'Chờ phụ tùng' WHERE maPhieuTNSC = ?")) {
+                s.setString(1, maPhieu);
+                s.executeUpdate();
+            }
+        }
+        return maYC;
     }
 
     /** Gọi bên trong transaction đang khóa phiếu và đã ghi xác nhận báo giá. */

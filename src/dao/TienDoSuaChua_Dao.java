@@ -23,19 +23,20 @@ public class TienDoSuaChua_Dao {
         String maKTV = maNVKyThuat == null ? "" : maNVKyThuat.trim();
 
         String sql = "SELECT p.maPhieuTNSC, p.yeuCauBanDau, p.soKm, p.mucNhienLieu, p.trayXuoc, p.taiSanTrenXe, "
-                + "       p.thoiGianTiepNhan, p.thoiGianDuKien, p.trangThai, " + BaoGiaSuaChua_Dao.COT_TRANG_THAI + ", "
+                + "       p.thoiGianTiepNhan, p.thoiGianDuKien, tt.trangThai, " + BaoGiaSuaChua_Dao.COT_TRANG_THAI + ", "
                 + PhieuTiepNhanVaSuaChua_Dao.COT_XE + ", " + NhanVien_Dao.cotNhanVien("nl", "lap_") + " "
                 + "FROM PhieuTiepNhanVaSuaChua p "
                 + "JOIN Xe x ON x.bienSo = p.bienSo "
                 + "JOIN KhachHang k ON k.maKH = p.maKH "
                 + "JOIN NhanVien nl ON nl.maNV = p.maNV_LapPhieu "
+                + "CROSS APPLY (VALUES (" + BaoGiaSuaChua_Dao.TRANG_THAI_HIEN_THI + ")) tt(trangThai) "
                 + "WHERE p.trangThai <> N'Đã hủy' "
                 + "  AND (? = '' OR EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu ct WHERE ct.maPhieuTNSC = p.maPhieuTNSC AND (ct.maNV_KyThuat = ? OR ct.maNV_KyThuat IS NULL))) "
                 + "  AND (? = '' OR p.maPhieuTNSC LIKE ? OR p.bienSo LIKE ? OR x.hangXe LIKE ? OR x.dongXe LIKE ? "
                 + "       OR EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu ct2 JOIN DichVu dv2 ON dv2.maDichVu = ct2.maDichVu "
                 + "                  WHERE ct2.maPhieuTNSC = p.maPhieuTNSC AND dv2.tenDichVu LIKE ?)) "
-                + "  AND (? = '' OR p.trangThai = ? OR (? = N'Chờ sửa' AND p.trangThai = N'Chờ kiểm tra') "
-                + "       OR (? = N'Chưa xong' AND p.trangThai <> N'Hoàn thành')) "
+                + "  AND (? = '' OR tt.trangThai = ? OR (? = N'Chờ sửa' AND tt.trangThai = N'Chờ kiểm tra') "
+                + "       OR (? = N'Chưa xong' AND tt.trangThai <> N'Hoàn thành')) "
                 + "ORDER BY p.thoiGianTiepNhan DESC, p.maPhieuTNSC DESC";
 
         List<PhieuTiepNhanVaSuaChua> list = new ArrayList<>();

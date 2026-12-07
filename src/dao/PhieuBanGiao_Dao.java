@@ -27,7 +27,7 @@ public class PhieuBanGiao_Dao {
             + "COALESCE(h.tongTienCong, 0) AS tienCong, "
             + "COALESCE(h.tongTienPhuTung, 0) AS tienPhuTung, "
             + "COALESCE(h.tongTienGiam, 0) AS giam, COALESCE(h.tongTienVAT, 0) AS vat, "
-            + "COALESCE(th.thueSuat, 0) AS thueSuat, p.trangThai, "
+            + "COALESCE(th.thueSuat, 0) AS thueSuat, " + BaoGiaSuaChua_Dao.TRANG_THAI_HIEN_THI + " AS trangThai, "
             + "COALESCE(bg.maPhieuBG, '') AS maPhieuBG, bg.ngayBanGiao, "
             + "bg.maNV_BanGiao, nv.hoTen AS tenNVBanGiao "
             + "FROM PhieuTiepNhanVaSuaChua p "

@@ -450,14 +450,34 @@ public class TestNghiepVuTiepNhan {
         var dsYc = ycDao.searchYeuCauThongMinh(ma, TrangThaiYeuCauXuat.CHO_XUAT);
         dung("Chốt tạo đúng một yêu cầu kho gắn phiên bản đã chốt",
                 dsYc.size() == 1 && Integer.valueOf(banMoi).equals(dsYc.get(0).getPhienBanBaoGia()));
-        String maTuDong = dsYc.get(0).getMaPhieuYC();
-        var dongTuDong = ycDao.getChiTietByMaPhieuYC(maTuDong);
+        String maTuDongBanDau = dsYc.get(0).getMaPhieuYC();
+        var dongTuDong = ycDao.getChiTietByMaPhieuYC(maTuDongBanDau);
         dung("Chỉ gửi SKU và số lượng khách chốt, chưa trừ tồn",
                 dongTuDong.size() == 1 && "SKU_FLT01".equals(dongTuDong.get(0).getPhuTung().getMaSKU())
                 && dongTuDong.get(0).getSoLuong() == 1 && ptDao.findById("SKU_FLT01").getSoLuongTon() == tonTruoc);
-        kiemTraHienThiChoKho(ma, nguoiSuaMoi, true);
         thuLoi("Chốt lần hai bị chặn", () -> bgDao.ghiNhanPhanHoi(ma, banMoi, true, "NV0002", "NV0002", ""));
         dung("Đối soát không gửi lại phiếu đang chờ xuất", ycDao.doiSoatBaoGia(ma, "NV0004") == null);
+
+        // Mô phỏng báo giá chốt bằng bản cũ: trạng thái Chờ sửa và chưa từng gửi yêu cầu kho.
+        try (var c = connection.ConnectDB.getConnection();
+                var xoaDong = c.prepareStatement("DELETE FROM ChiTietYeuCauXuatKho WHERE maPhieuYC = ?");
+                var xoaPhieu = c.prepareStatement("DELETE FROM PhieuYeuCauXuatKho WHERE maPhieuYC = ?");
+                var doiTrangThai = c.prepareStatement("UPDATE PhieuTiepNhanVaSuaChua SET trangThai = N'Chờ sửa' WHERE maPhieuTNSC = ?")) {
+            xoaDong.setString(1, maTuDongBanDau);
+            xoaDong.executeUpdate();
+            xoaPhieu.setString(1, maTuDongBanDau);
+            xoaPhieu.executeUpdate();
+            doiTrangThai.setString(1, ma);
+            doiTrangThai.executeUpdate();
+        }
+        kiemTraHienThiChoKho(ma, nguoiSuaMoi, true);
+        dung("Bộ lọc KTV dùng trạng thái thực khi dữ liệu cũ chưa đối soát",
+                NghiepVuPhieu.timPhieuDuocGiao(nguoiSuaMoi, ma, "Chờ sửa").isEmpty()
+                && NghiepVuPhieu.timPhieuDuocGiao(nguoiSuaMoi, ma, "Chờ phụ tùng").size() == 1);
+        dung("Phục hồi đúng một yêu cầu thiếu, chạy lại không sinh thêm",
+                ycDao.khoiPhucYeuCauChuaTao(ma) == 1 && ycDao.khoiPhucYeuCauChuaTao(ma) == 0
+                && ptDao.findById("SKU_FLT01").getSoLuongTon() == tonTruoc);
+        String maTuDong = ycDao.searchYeuCauThongMinh(ma, TrangThaiYeuCauXuat.CHO_XUAT).get(0).getMaPhieuYC();
         dung("Chốt xong không đổi phân công, thêm dịch vụ hoặc hủy phiếu",
                 !chiTietDao.luuPhanCong(ma, phanCong, nguoiSuaMoi, "", "NV0001")
                 && !chiTietDao.insert(dongMoi(ma, "DV0003"), NghiepVuPhieu::trangThaiTheoTienDo)
@@ -472,6 +492,7 @@ public class TestNghiepVuTiepNhan {
                 NghiepVuKho.tuChoiYeuCau(maTuDong, "NV0004", "NV0004", "Chờ nhập hàng")
                 && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG
                 && "Chờ nhập hàng".equals(ycDao.searchYeuCauThongMinh(ma, TrangThaiYeuCauXuat.TU_CHOI).get(0).getLyDoTuChoi()));
+        dung("Không tự gửi lại khi thủ kho đã từ chối", ycDao.khoiPhucYeuCauChuaTao(ma) == 0);
         String maGuiLai = ycDao.doiSoatBaoGia(ma, "NV0004");
         var dongGuiLai = ycDao.getChiTietByMaPhieuYC(maGuiLai);
         dung("Kho có thể gửi lại đúng số lượng còn thiếu",

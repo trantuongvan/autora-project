@@ -303,7 +303,8 @@ public class QLTienDoSuaChuaController {
                     ct.getDichVu().getTenDichVu(),
                     tenKtvDuocGiao(ct.getKyThuatVien(), maKtv),
                     ct.getTrangThaiTienDo(),
-                    ct.getTrangThaiTienDo()
+                    choKho && ct.getTrangThaiTienDo() == TrangThaiTienDo.CHO_SUA
+                            ? TrangThaiPhieu.CHO_PHU_TUNG.getText() : ct.getTrangThaiTienDo()
             });
         }
 
@@ -595,6 +596,7 @@ public class QLTienDoSuaChuaController {
     }
 
     private void xemYeuCauXuatKho(String maPhieu) throws SQLException {
+        yeuCauDao.khoiPhucYeuCauChuaTao(maPhieu);
         DefaultTableModel model = UIComponents.modelKhongSua("Mã yêu cầu", "Trạng thái", "Phụ tùng", "Lý do từ chối");
         for (PhieuYeuCauXuatKho yc : yeuCauDao.searchYeuCauThongMinh(maPhieu, null)) {
             if (maPhieu.equals(yc.getPhieu().getMaPhieuTNSC())) {

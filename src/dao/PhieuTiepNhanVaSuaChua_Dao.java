@@ -27,7 +27,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
     private static final String SELECT_JOIN =
             "SELECT p.maPhieuTNSC, p.yeuCauBanDau, p.soKm, p.mucNhienLieu, "
             + "p.trayXuoc, p.taiSanTrenXe, p.thoiGianTiepNhan, p.thoiGianDuKien, "
-            + "p.trangThai, p.danhGiaNoiThat, p.ghiChu, " + BaoGiaSuaChua_Dao.COT_TRANG_THAI + ", "
+            + "tt.trangThai, p.danhGiaNoiThat, p.ghiChu, " + BaoGiaSuaChua_Dao.COT_TRANG_THAI + ", "
             + "p.phuTungDuKien, p.ghiChuKyThuat, p.uuTien, "
             + COT_XE + ", "
             + NhanVien_Dao.cotNhanVien("n", "lap_") + ", "
@@ -36,7 +36,8 @@ public class PhieuTiepNhanVaSuaChua_Dao {
             + "JOIN Xe x ON x.bienSo = p.bienSo "
             + "JOIN KhachHang k ON k.maKH = p.maKH "
             + "JOIN NhanVien n ON n.maNV = p.maNV_LapPhieu "
-            + "LEFT JOIN NhanVien pt ON pt.maNV = p.maNV_PhuTrach ";
+            + "LEFT JOIN NhanVien pt ON pt.maNV = p.maNV_PhuTrach "
+            + "CROSS APPLY (VALUES (" + BaoGiaSuaChua_Dao.TRANG_THAI_HIEN_THI + ")) tt(trangThai) ";
 
     static final String NOT_LOCKED =
             "NOT EXISTS (SELECT 1 FROM HoaDon h "
@@ -50,7 +51,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
         String sql = SELECT_JOIN
                 + "WHERE (? = N'' OR p.maPhieuTNSC LIKE ? OR p.bienSo LIKE ? "
                 + "OR k.hoTen LIKE ? OR k.soDienThoai LIKE ?) "
-                + "AND (? = N'' OR p.trangThai = ?) ";
+                + "AND (? = N'' OR tt.trangThai = ?) ";
 
         if (tuNgay != null) {
             sql += "AND p.thoiGianTiepNhan >= ? ";

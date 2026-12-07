@@ -192,6 +192,9 @@ public class QLDuyetXuatKhoController {
     public void loadDanhSach(String maYCCanChon) {
         daTai = true;
         try {
+            if (tabDangChon == TrangThaiYeuCauXuat.CHO_XUAT) {
+                yeuCauDao.khoiPhucYeuCauChuaTao(null);
+            }
             String kw = view.getTxtTimKiem().getText();
             danhSachHienTai = yeuCauDao.searchYeuCauThongMinh(kw, tabDangChon);
 

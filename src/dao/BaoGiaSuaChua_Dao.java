@@ -22,6 +22,15 @@ public class BaoGiaSuaChua_Dao {
     static final String DA_CHOT = "EXISTS (SELECT 1 FROM BaoGiaSuaChua b WHERE b.maPhieuTNSC = p.maPhieuTNSC AND b.trangThai = 'DA_CHOT')";
     static final String CHUA_CHOT = "NOT " + DA_CHOT;
     static final String DUOC_THUC_HIEN = "(p.canBaoGia = 0 OR (" + DA_CHOT + " AND p.chiKiemTra = 0))";
+    static final String CO_PHU_TUNG_CHUA_XUAT = "EXISTS (SELECT 1 FROM BaoGiaSuaChua b JOIN ChiTietBaoGia d "
+            + "ON d.maPhieuTNSC = b.maPhieuTNSC AND d.phienBan = b.phienBan AND d.loai = 'P' "
+            + "LEFT JOIN ChiTietSuaChua_PhuTung x ON x.maPhieuTNSC = b.maPhieuTNSC AND x.maSKU = d.maHangMuc "
+            + "WHERE b.maPhieuTNSC = p.maPhieuTNSC AND b.trangThai = 'DA_CHOT' AND COALESCE(x.soLuongSuDung, 0) < d.soLuong)";
+
+    /** Trạng thái đọc trên các màn hình, kể cả dữ liệu cũ chưa được đối soát kho. */
+    static final String TRANG_THAI_HIEN_THI = "CASE WHEN p.canBaoGia = 1 AND p.chiKiemTra = 0 "
+            + "AND p.trangThai <> N'Đã hủy' AND " + CO_PHU_TUNG_CHUA_XUAT
+            + " THEN N'Chờ phụ tùng' ELSE p.trangThai END";
 
     static final String COT_TRANG_THAI = "p.canBaoGia, p.chiKiemTra, CASE WHEN " + DA_CHOT + " THEN 1 ELSE 0 END AS daChotBaoGia";
     static final String DUOC_SUA_NOI_DUNG = "p.chiKiemTra = 0 AND " + CHUA_CHOT;
@@ -46,10 +55,8 @@ public class BaoGiaSuaChua_Dao {
     }
 
     static boolean conThieuPhuTung(Connection c, String maPhieu) throws SQLException {
-        return coDong(c, "SELECT 1 FROM BaoGiaSuaChua b JOIN ChiTietBaoGia d ON d.maPhieuTNSC = b.maPhieuTNSC "
-                + "AND d.phienBan = b.phienBan AND d.loai = 'P' LEFT JOIN ChiTietSuaChua_PhuTung x "
-                + "ON x.maPhieuTNSC = b.maPhieuTNSC AND x.maSKU = d.maHangMuc "
-                + "WHERE b.maPhieuTNSC = ? AND b.trangThai = 'DA_CHOT' AND COALESCE(x.soLuongSuDung, 0) < d.soLuong", maPhieu);
+        return coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua p WHERE p.maPhieuTNSC = ? AND "
+                + CO_PHU_TUNG_CHUA_XUAT, maPhieu);
     }
 
     public BaoGiaSuaChua timMoiNhat(String maPhieu) throws SQLException {
