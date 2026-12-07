@@ -30,7 +30,7 @@ public class TrangChuLeTan extends JPanel {
         void chuyenMan(String card, String maPhieu);
     }
 
-    public static final String CARD_BAO_GIA = "BAO_GIA";
+    public static final String CARD_CHI_TIET_PHIEU = "CHI_TIET_PHIEU";
     public static final String CARD_TIEP_NHAN = "QL_TIEP_NHAN";
     public static final String CARD_HO_SO_XE = "QL_HO_SO_XE";
     public static final String CARD_BAN_GIAO = "QL_BAN_GIAO";
@@ -202,7 +202,7 @@ public class TrangChuLeTan extends JPanel {
     }
 
     private static String cardTheoThaoTac(String thaoTac) {
-        if (thaoTac.startsWith("Báo giá")) return CARD_BAO_GIA;
+        if (thaoTac.startsWith("Báo giá") || thaoTac.equals("Xem phiếu")) return CARD_CHI_TIET_PHIEU;
         if (thaoTac.startsWith("Bàn giao") || thaoTac.startsWith("In phiếu")) return CARD_BAN_GIAO;
         if (thaoTac.startsWith("Hồ sơ xe")) return CARD_HO_SO_XE;
         return CARD_TIEP_NHAN;
@@ -211,6 +211,8 @@ public class TrangChuLeTan extends JPanel {
     private static Color mauTrangThai(String s) {
         if (s.startsWith("Chờ tiếp nhận")) return UIConstants.ROLE_RECEPTION_LIGHT;
         if (s.startsWith("Đang sửa")) return UIConstants.PRIMARY_LIGHT;
+        if (s.equals("Chờ phụ tùng")) return UIConstants.STATUS_WARNING;
+        if (s.equals("Chờ sửa")) return UIConstants.ROLE_RECEPTION_LIGHT;
         if (s.startsWith("Chờ bàn giao")) return UIConstants.STATUS_WARNING;
         if (s.startsWith("Đã bàn giao")) return UIConstants.STATUS_SUCCESS;
         return null;

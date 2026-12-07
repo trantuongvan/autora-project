@@ -175,7 +175,7 @@ public class TrangChuKyThuatVienController {
                 case CHO_BAO_GIA:
                 case CHO_KHACH_XAC_NHAN: thaoTac = "Xem phiếu"; break;
                 case DANG_SUA: thaoTac = "Cập nhật tiến độ"; break;
-                case CHO_PHU_TUNG: thaoTac = "Yêu cầu phụ tùng"; break;
+                case CHO_PHU_TUNG: thaoTac = p.isCanBaoGia() ? "Xem yêu cầu xuất kho" : "Yêu cầu phụ tùng"; break;
                 default: thaoTac = "Xem phiếu"; break;
             }
 

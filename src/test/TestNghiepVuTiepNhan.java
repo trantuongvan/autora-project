@@ -455,6 +455,7 @@ public class TestNghiepVuTiepNhan {
         dung("Chỉ gửi SKU và số lượng khách chốt, chưa trừ tồn",
                 dongTuDong.size() == 1 && "SKU_FLT01".equals(dongTuDong.get(0).getPhuTung().getMaSKU())
                 && dongTuDong.get(0).getSoLuong() == 1 && ptDao.findById("SKU_FLT01").getSoLuongTon() == tonTruoc);
+        kiemTraHienThiChoKho(ma, nguoiSuaMoi, true);
         thuLoi("Chốt lần hai bị chặn", () -> bgDao.ghiNhanPhanHoi(ma, banMoi, true, "NV0002", "NV0002", ""));
         dung("Đối soát không gửi lại phiếu đang chờ xuất", ycDao.doiSoatBaoGia(ma, "NV0004") == null);
         dung("Chốt xong không đổi phân công, thêm dịch vụ hoặc hủy phiếu",
@@ -483,6 +484,7 @@ public class TestNghiepVuTiepNhan {
                 && ptDao.findById("SKU_FLT01").getSoLuongTon() == tonTruoc - 1
                 && dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_SUA
                 && ycDao.doiSoatBaoGia(ma, "NV0004") == null);
+        kiemTraHienThiChoKho(ma, nguoiSuaMoi, false);
         dung("Xuất đủ thì KTV được bắt đầu và kết thúc sửa",
                 NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA,
                         nguoiSuaMoi, "ktv01")
@@ -531,6 +533,36 @@ public class TestNghiepVuTiepNhan {
         dung("Chốt báo giá không phụ tùng thì chờ sửa và không gửi kho",
                 dao.findById(maKhongPhuTung).getTrangThai() == TrangThaiPhieu.CHO_SUA
                 && !ycDao.coYeuCauXuatKho(maKhongPhuTung));
+    }
+
+    private static void kiemTraHienThiChoKho(String maPhieu, String maKtv, boolean choKho) throws Exception {
+        String nhan = choKho ? "Chờ phụ tùng" : "Chờ sửa";
+        var phieu = new dao.PhieuBanGiao_Dao().findChiTiet(maPhieu);
+        if (choKho) {
+            // Dữ liệu cũ có thể đã đánh dấu tất cả hạng mục xong dù kho còn thiếu.
+            phieu.setSoHangMucHoanThanh(phieu.getTongSoHangMuc());
+        }
+        var thanhDong = controller.TrangChuLeTanController.class.getDeclaredMethod("thanhDong", List.class);
+        thanhDong.setAccessible(true);
+        List<?> cacDong = (List<?>) thanhDong.invoke(null, List.of(phieu));
+        dung("Trang chủ lễ tân hiển thị " + nhan, nhan.equals(((Object[]) cacDong.get(0))[4]));
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            PhienDangNhap phienCu = PhienDangNhap.getHienTai();
+            PhienDangNhap.batDau(new PhienDangNhap(maKtv, maKtv, "Kỹ thuật viên", VaiTro.KY_THUAT_VIEN));
+            try {
+                var view = new gui.QLTienDoSuaChua();
+                var controller = new controller.QLTienDoSuaChuaController(view);
+                controller.loadDanhSachPhieu(maPhieu);
+                view.getTblHangMuc().setRowSelectionInterval(0, 0);
+                dung("Màn KTV hiển thị " + nhan, ("\u25CF " + nhan).equals(view.getBadgeTrangThaiPhieu().getText()));
+                dung(choKho ? "KTV chưa thể bắt đầu khi kho còn thiếu" : "KTV được cập nhật sau khi kho xuất đủ",
+                        view.getBtnCapNhatHangMuc().isVisible() == !choKho
+                        && view.getBtnCapNhatHangMuc().isEnabled() == !choKho);
+            } finally {
+                PhienDangNhap.batDau(phienCu);
+            }
+        });
     }
 
     private static void kiemTraSwingBaoGia() throws Exception {

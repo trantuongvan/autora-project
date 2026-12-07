@@ -94,7 +94,8 @@ public class QLTienDoSuaChuaController {
         });
 
         // 1. Tìm kiếm phiếu sửa chữa
-        view.getBtnTaiDuLieu().addActionListener(e -> loadDanhSachPhieu(phieuDangChon != null ? phieuDangChon.getMaPhieuTNSC() : null));
+        view.getBtnTaiDuLieu().addActionListener(e ->
+                loadDanhSachPhieu(phieuDangChon != null ? phieuDangChon.getMaPhieuTNSC() : null, true));
         view.getTxtTimPhieu().addActionListener(e -> loadDanhSachPhieu(phieuDangChon != null ? phieuDangChon.getMaPhieuTNSC() : null));
 
         // 2. Các nút pill lọc trạng thái
@@ -124,7 +125,8 @@ public class QLTienDoSuaChuaController {
         // Thao tác kiểm tra xe và cập nhật tiến độ từng hạng mục.
         view.getBtnCapNhatHangMuc().addActionListener(e -> capNhatHangMucDangChon());
         view.getTblHangMuc().getSelectionModel().addListSelectionListener(e ->
-                view.getBtnCapNhatHangMuc().setEnabled(view.getTblHangMuc().getSelectedRow() >= 0));
+                view.getBtnCapNhatHangMuc().setEnabled(view.getBtnCapNhatHangMuc().isVisible()
+                        && view.getTblHangMuc().getSelectedRow() >= 0));
         view.getBtnKiemTra().addActionListener(e -> capNhatBuocKiemTra());
         view.getBtnThemHangMuc().addActionListener(e -> themHangMucSauKiemTra());
 
@@ -276,8 +278,10 @@ public class QLTienDoSuaChuaController {
         view.getBadgeTrangThaiPhieu().set(badgeText, view.mauTrangThai(tt));
         view.getThanhTienDo().setPercent(pct);
         int tongSua = NghiepVuPhieu.soHangMucSua(p, false);
-        view.hienTienDoSua(tongSua == 0 ? "Chưa có hạng mục sửa chữa"
-                : NghiepVuPhieu.soHangMucSua(p, true) + "/" + tongSua + " hạng mục sửa đã hoàn thành");
+        boolean choKho = p.isDaChotBaoGia() && p.getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG;
+        view.hienTienDoSua(choKho ? "Chờ thủ kho xuất đủ phụ tùng đã chốt"
+                : (tongSua == 0 ? "Chưa có hạng mục sửa chữa"
+                        : NghiepVuPhieu.soHangMucSua(p, true) + "/" + tongSua + " hạng mục sửa đã hoàn thành"));
 
         view.getLblValBienSo().setText(p.getXe().getBienSo());
         view.getLblValXe().setText(p.getThongTinXeNgan());
@@ -313,7 +317,6 @@ public class QLTienDoSuaChuaController {
         }
         boolean choChot = NghiepVuPhieu.choKhachChot(p);
         boolean deXuat = choChot && duocDeXuatPhuTung(p, kiemTra);
-        boolean choKho = p.isDaChotBaoGia() && p.getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG;
         view.getBtnMoYeuCauPhuTung().setText(choChot ? "Đề xuất phụ tùng"
                 : (p.isCanBaoGia() ? "Xem yêu cầu xuất kho" : "Yêu cầu phụ tùng"));
         view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan
