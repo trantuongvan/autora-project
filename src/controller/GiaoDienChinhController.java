@@ -194,7 +194,13 @@ public class GiaoDienChinhController implements DieuHuongPhieu, DieuHuongHoaDon 
     private JPanel taoTrangChuLeTan() {
         TrangChuLeTan panel = (TrangChuLeTan) TrangChuLeTan.createPanel();
         panel.setTenNguoiDung(PhienDangNhap.getHienTai().getHoTen());
-        panel.setDieuHuongListener((card, maPhieu) -> moManHinh(card));
+        panel.setDieuHuongListener((card, maPhieu) -> {
+            if (TrangChuLeTan.CARD_CHI_TIET_PHIEU.equals(card)) {
+                moChiTiet(maPhieu);
+            } else {
+                moManHinh(card);
+            }
+        });
         panel.getController().setMoTiepNhan(tuKhoa -> {
             moManHinh(CARD_TIEP_NHAN);
             if (manHinhTiepNhan != null) {

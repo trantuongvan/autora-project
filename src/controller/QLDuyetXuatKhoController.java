@@ -1,7 +1,6 @@
 package controller;
 
 import dao.PhieuYeuCauXuatKho_Dao;
-import dao.PhuTung_Dao;
 import util.PhienDangNhap;
 import entity.ChiTietYeuCauXuatKho;
 import entity.NhanVien;
@@ -30,7 +29,6 @@ public class QLDuyetXuatKhoController {
 
     private final QLDuyetXuatKho view;
     private final PhieuYeuCauXuatKho_Dao yeuCauDao;
-    private final PhuTung_Dao phuTungDao;
 
     private NhanVien thuKhoHienTai;
     private TrangThaiYeuCauXuat tabDangChon = TrangThaiYeuCauXuat.CHO_XUAT;
@@ -38,20 +36,17 @@ public class QLDuyetXuatKhoController {
     private PhieuYeuCauXuatKho yeuCauDangChon;
     private List<ChiTietYeuCauXuatKho> danhSachChiTiet = new ArrayList<>();
     private boolean duTonKho = true;
-    private boolean daTai;
 
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     public QLDuyetXuatKhoController(QLDuyetXuatKho view) {
         this.view = view;
         this.yeuCauDao = new PhieuYeuCauXuatKho_Dao();
-        this.phuTungDao = new PhuTung_Dao();
-
         initThuKhoInfo();
         initController();
         UIComponents.tuTaiLai(() -> loadDanhSach(null), view.getTxtTimKiem());
-        UIComponents.tuTaiLai(() -> loadDanhSach(null), view.getBtnTabs());
-        loadDanhSach(null);
+        UIComponents.tuTaiLai(this::taiLai, view.getBtnTabs());
+        taiLai();
     }
 
     private void initThuKhoInfo() {
@@ -70,7 +65,7 @@ public class QLDuyetXuatKhoController {
         view.getBtnMenuTrangChu().addActionListener(e -> TrangChuThuKho.chuyenManHinhThuKho(view, MenuThuKho.TRANG_CHU, null));
         view.getBtnMenuPhuTung().addActionListener(e -> TrangChuThuKho.chuyenManHinhThuKho(view, MenuThuKho.PHU_TUNG, null));
         view.getBtnMenuNhapKho().addActionListener(e -> TrangChuThuKho.chuyenManHinhThuKho(view, MenuThuKho.NHAP_KHO, null));
-        view.getBtnMenuDuyetXuat().addActionListener(e -> loadDanhSach(yeuCauDangChon != null ? yeuCauDangChon.getMaPhieuYC() : null));
+        view.getBtnMenuDuyetXuat().addActionListener(e -> taiLai());
 
         view.getBtnDangXuat().addActionListener(e -> {
             int cf = JOptionPane.showConfirmDialog(view, "Bạn có chắc chắn muốn đăng xuất?",
@@ -81,7 +76,7 @@ public class QLDuyetXuatKhoController {
             }
         });
 
-        view.getBtnTaiDuLieu().addActionListener(e -> loadDanhSach(null));
+        view.getBtnTaiDuLieu().addActionListener(e -> taiLai());
         view.getTxtTimKiem().addActionListener(e -> loadDanhSach(null));
 
         JButton[] tabs = view.getBtnTabs();
@@ -100,6 +95,7 @@ public class QLDuyetXuatKhoController {
 
         view.getBtnXacNhanXuat().addActionListener(e -> xacNhanXuatKho());
         view.getBtnTuChoi().addActionListener(e -> tuChoiYeuCau());
+        view.getBtnGuiLai().addActionListener(e -> guiLaiTheoBaoGia());
     }
 
     private void cauhinhRenderBangTonKho() {
@@ -181,15 +177,19 @@ public class QLDuyetXuatKhoController {
     }
 
 
-    /** Sau khi dữ liệu đổi: chỉ làm mới khi danh sách đã được tải; giữ yêu cầu đang chọn nếu còn trong danh sách. */
+    /** Đối soát khi mở hoặc làm mới danh sách chờ xuất, rồi giữ yêu cầu đang chọn nếu còn. */
     public void taiLai() {
-        if (daTai) {
-            loadDanhSach(yeuCauDangChon != null ? yeuCauDangChon.getMaPhieuYC() : null);
+        try {
+            if (tabDangChon == TrangThaiYeuCauXuat.CHO_XUAT) {
+                yeuCauDao.khoiPhucYeuCauChuaTao(null);
+            }
+        } catch (SQLException ex) {
+            util.UIComponents.baoLoiCsdl(view, ex);
         }
+        loadDanhSach(yeuCauDangChon != null ? yeuCauDangChon.getMaPhieuYC() : null);
     }
 
-    public void loadDanhSach(String maYCCanChon) {
-        daTai = true;
+    private void loadDanhSach(String maYCCanChon) {
         try {
             String kw = view.getTxtTimKiem().getText();
             danhSachHienTai = yeuCauDao.searchYeuCauThongMinh(kw, tabDangChon);
@@ -248,6 +248,7 @@ public class QLDuyetXuatKhoController {
     }
 
     private void loadChiTiet() {
+        view.getBtnGuiLai().setVisible(false);
         view.getTableModel().setRowCount(0);
         duTonKho = true;
 
@@ -274,7 +275,14 @@ public class QLDuyetXuatKhoController {
             String thongTinXe = yeuCauDao.getThongTinXe(yeuCauDangChon.getPhieu().getMaPhieuTNSC());
             view.getLblMaYeuCau().setText(yeuCauDangChon.getMaPhieuYC());
             view.getLblThongTinPhu().setText("<html><div style='width:420px;'>Phiếu sửa chữa "
-                    + yeuCauDangChon.getPhieu().getMaPhieuTNSC() + " • Xe " + thongTinXe + "</div></html>");
+                    + yeuCauDangChon.getPhieu().getMaPhieuTNSC() + " • Xe " + thongTinXe
+                    + (yeuCauDangChon.getPhienBanBaoGia() == null ? "" : "<br>Tự tạo từ báo giá bản " + yeuCauDangChon.getPhienBanBaoGia())
+                    + "</div></html>");
+            if (yeuCauDangChon.getLyDoTuChoi() != null) {
+                view.getLblThongTinPhu().setToolTipText("Lý do từ chối: " + yeuCauDangChon.getLyDoTuChoi());
+            } else {
+                view.getLblThongTinPhu().setToolTipText(null);
+            }
 
             view.getLblValPhieuSC().setText("<html><div style='width:320px;'>" + yeuCauDangChon.getPhieu().getMaPhieuTNSC() + "</div></html>");
             view.getLblValXe().setText("<html><div style='width:320px;'>" + thongTinXe + "</div></html>");
@@ -300,6 +308,8 @@ public class QLDuyetXuatKhoController {
             boolean isChoXuat = yeuCauDangChon.getTrangThai() == TrangThaiYeuCauXuat.CHO_XUAT;
             view.getPnlHopLoiTonKho().setVisible(!duTonKho && isChoXuat);
             view.getBtnTuChoi().setEnabled(isChoXuat);
+            view.getBtnGuiLai().setVisible(yeuCauDangChon.getTrangThai() == TrangThaiYeuCauXuat.TU_CHOI
+                    && yeuCauDangChon.getPhienBanBaoGia() != null);
             view.getBtnXacNhanXuat().setEnabled(isChoXuat && duTonKho);
 
             SwingUtilities.invokeLater(view::capNhatChieuCaoBangTon);
@@ -311,18 +321,6 @@ public class QLDuyetXuatKhoController {
     private void xacNhanXuatKho() {
         if (yeuCauDangChon == null || !duTonKho) return;
         try {
-            // [VÁ LỖI THẤT THOÁT] Kiểm tra phiếu sửa chữa đã bị chốt Hóa đơn chưa
-            boolean daCoHoaDon = yeuCauDao.kiemTraTonTaiHoaDonHopLe(yeuCauDangChon.getPhieu().getMaPhieuTNSC());
-            if (daCoHoaDon) {
-                JOptionPane.showMessageDialog(view,
-                        "Không thể xuất kho!\nPhiếu sửa chữa " + yeuCauDangChon.getPhieu().getMaPhieuTNSC()
-                                + " đã được Lễ tân lập Hóa đơn thanh toán.\n"
-                                + "Để xuất thêm phụ tùng, Lễ tân cần Hủy hóa đơn hiện tại trước.",
-                        "Chặn xuất kho", JOptionPane.ERROR_MESSAGE);
-                return; // Chặn ngay lập tức, không thực hiện trừ kho
-            }
-
-            // Nếu chưa có hóa đơn, tiến hành trừ kho bình thường
             String maThuKho = thuKhoHienTai != null ? thuKhoHienTai.getMaNV() : util.PhienDangNhap.getHienTai().getMaNV();
             NghiepVuKho.duyetXuatKho(
                     yeuCauDangChon.getMaPhieuYC(),
@@ -343,14 +341,18 @@ public class QLDuyetXuatKhoController {
 
     private void tuChoiYeuCau() {
         if (yeuCauDangChon == null) return;
-        int cf = JOptionPane.showConfirmDialog(view,
-                "Bạn có chắc chắn muốn từ chối yêu cầu xuất kho " + yeuCauDangChon.getMaPhieuYC() + "?",
-                "Xác nhận từ chối", JOptionPane.YES_NO_OPTION);
-        if (cf == JOptionPane.YES_OPTION) {
+        String lyDo = JOptionPane.showInputDialog(view, "Lý do từ chối yêu cầu " + yeuCauDangChon.getMaPhieuYC(),
+                "Từ chối xuất kho", JOptionPane.QUESTION_MESSAGE);
+        if (lyDo != null) {
+            lyDo = lyDo.trim();
+            if (lyDo.isEmpty() || lyDo.length() > 255) {
+                JOptionPane.showMessageDialog(view, "Nhập lý do từ 1 đến 255 ký tự.", "Lý do từ chối", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             try {
                 String maThuKho = thuKhoHienTai != null ? thuKhoHienTai.getMaNV() : util.PhienDangNhap.getHienTai().getMaNV();
                 if (!NghiepVuKho.tuChoiYeuCau(yeuCauDangChon.getMaPhieuYC(), maThuKho,
-                        PhienDangNhap.getHienTai().getTenDangNhap())) {
+                        PhienDangNhap.getHienTai().getTenDangNhap(), lyDo)) {
                     JOptionPane.showMessageDialog(view, "Yêu cầu " + yeuCauDangChon.getMaPhieuYC()
                             + " không còn chờ xuất nên không thể từ chối.", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
                 }
@@ -358,6 +360,23 @@ public class QLDuyetXuatKhoController {
             } catch (SQLException ex) {
                 util.UIComponents.baoLoiCsdl(view, ex);
             }
+        }
+    }
+
+    private void guiLaiTheoBaoGia() {
+        if (yeuCauDangChon == null || yeuCauDangChon.getTrangThai() != TrangThaiYeuCauXuat.TU_CHOI
+                || yeuCauDangChon.getPhienBanBaoGia() == null) {
+            return;
+        }
+        try {
+            String maYC = yeuCauDao.doiSoatBaoGia(yeuCauDangChon.getPhieu().getMaPhieuTNSC(),
+                    PhienDangNhap.getHienTai().getTenDangNhap());
+            JOptionPane.showMessageDialog(view, maYC == null
+                    ? "Phần còn lại đã có yêu cầu chờ xuất hoặc đã xuất đủ."
+                    : "Đã gửi yêu cầu " + maYC + " cho số lượng còn thiếu theo báo giá.");
+            taiLai();
+        } catch (SQLException | IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(view, ex.getMessage(), "Không thể gửi lại", JOptionPane.WARNING_MESSAGE);
         }
     }
 }

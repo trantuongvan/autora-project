@@ -94,7 +94,8 @@ public class QLTienDoSuaChuaController {
         });
 
         // 1. Tìm kiếm phiếu sửa chữa
-        view.getBtnTaiDuLieu().addActionListener(e -> loadDanhSachPhieu(phieuDangChon != null ? phieuDangChon.getMaPhieuTNSC() : null));
+        view.getBtnTaiDuLieu().addActionListener(e ->
+                loadDanhSachPhieu(phieuDangChon != null ? phieuDangChon.getMaPhieuTNSC() : null, true));
         view.getTxtTimPhieu().addActionListener(e -> loadDanhSachPhieu(phieuDangChon != null ? phieuDangChon.getMaPhieuTNSC() : null));
 
         // 2. Các nút pill lọc trạng thái
@@ -124,7 +125,8 @@ public class QLTienDoSuaChuaController {
         // Thao tác kiểm tra xe và cập nhật tiến độ từng hạng mục.
         view.getBtnCapNhatHangMuc().addActionListener(e -> capNhatHangMucDangChon());
         view.getTblHangMuc().getSelectionModel().addListSelectionListener(e ->
-                view.getBtnCapNhatHangMuc().setEnabled(view.getTblHangMuc().getSelectedRow() >= 0));
+                view.getBtnCapNhatHangMuc().setEnabled(view.getBtnCapNhatHangMuc().isVisible()
+                        && view.getTblHangMuc().getSelectedRow() >= 0));
         view.getBtnKiemTra().addActionListener(e -> capNhatBuocKiemTra());
         view.getBtnThemHangMuc().addActionListener(e -> themHangMucSauKiemTra());
 
@@ -276,8 +278,10 @@ public class QLTienDoSuaChuaController {
         view.getBadgeTrangThaiPhieu().set(badgeText, view.mauTrangThai(tt));
         view.getThanhTienDo().setPercent(pct);
         int tongSua = NghiepVuPhieu.soHangMucSua(p, false);
-        view.hienTienDoSua(tongSua == 0 ? "Chưa có hạng mục sửa chữa"
-                : NghiepVuPhieu.soHangMucSua(p, true) + "/" + tongSua + " hạng mục sửa đã hoàn thành");
+        boolean choKho = p.isDaChotBaoGia() && p.getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG;
+        view.hienTienDoSua(choKho ? "Chờ thủ kho xuất đủ phụ tùng đã chốt"
+                : (tongSua == 0 ? "Chưa có hạng mục sửa chữa"
+                        : NghiepVuPhieu.soHangMucSua(p, true) + "/" + tongSua + " hạng mục sửa đã hoàn thành"));
 
         view.getLblValBienSo().setText(p.getXe().getBienSo());
         view.getLblValXe().setText(p.getThongTinXeNgan());
@@ -311,11 +315,29 @@ public class QLTienDoSuaChuaController {
         } catch (SQLException ex) {
             util.UIComponents.baoLoiCsdl(view, ex);
         }
-        view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH);
+        boolean choChot = NghiepVuPhieu.choKhachChot(p);
+        boolean deXuat = choChot && duocDeXuatPhuTung(p, kiemTra);
+        view.getBtnMoYeuCauPhuTung().setText(choChot ? "Đề xuất phụ tùng"
+                : (p.isCanBaoGia() ? "Xem yêu cầu xuất kho" : "Yêu cầu phụ tùng"));
+        view.getBtnMoYeuCauPhuTung().setEnabled(!daThanhToan
+                && (deXuat || p.isDaChotBaoGia() || !p.isCanBaoGia() && p.getTrangThai() != TrangThaiPhieu.HOAN_THANH));
         hienBuocKiemTra(p, kiemTra, daThanhToan);
         view.getBtnCapNhatHangMuc().setVisible(!daThanhToan && !hangMucSuaHienThi.isEmpty()
-                && !NghiepVuPhieu.dangChoKiemTra(p));
+                && !choChot && !choKho && !NghiepVuPhieu.dangChoKiemTra(p));
         view.getBtnCapNhatHangMuc().setEnabled(false);
+    }
+
+    private boolean duocDeXuatPhuTung(PhieuTiepNhanVaSuaChua phieu, ChiTietSuaChua_DichVu kiemTra) {
+        String maKtv = PhienDangNhap.maKyThuatVienDeLoc();
+        if (maKtv.isEmpty()) {
+            return false;
+        }
+        if (kiemTra != null) {
+            return kiemTra.getTrangThaiTienDo() == TrangThaiTienDo.DANG_SUA
+                    && kiemTra.getKyThuatVien() != null && maKtv.equals(kiemTra.getKyThuatVien().getMaNV());
+        }
+        return phieu.getTrangThai() == TrangThaiPhieu.CHO_BAO_GIA && phieu.getDanhSachDichVu().stream()
+                .anyMatch(d -> d.getKyThuatVien() != null && maKtv.equals(d.getKyThuatVien().getMaNV()));
     }
 
     private void hienBuocKiemTra(PhieuTiepNhanVaSuaChua p, ChiTietSuaChua_DichVu kiemTra, boolean khoa) {
@@ -324,7 +346,8 @@ public class QLTienDoSuaChuaController {
             return;
         }
         TrangThaiTienDo tienDo = kiemTra.getTrangThaiTienDo();
-        boolean duocSua = NghiepVuPhieu.duocDoiHangMuc(kiemTra, PhienDangNhap.maKyThuatVienDeLoc());
+        boolean duocSua = (!p.isCanBaoGia() || kiemTra.getKyThuatVien() != null)
+                && NghiepVuPhieu.duocDoiHangMuc(kiemTra, PhienDangNhap.maKyThuatVienDeLoc());
         boolean dangKiemTra = tienDo == TrangThaiTienDo.DANG_SUA;
         String huongDan;
         if (tienDo == TrangThaiTienDo.HOAN_THANH) {
@@ -332,7 +355,8 @@ public class QLTienDoSuaChuaController {
         } else if (khoa) {
             huongDan = "Phiếu đang ở chế độ chỉ xem.";
         } else if (!duocSua) {
-            huongDan = "Chỉ kỹ thuật viên được giao kiểm tra xe mới cập nhật được bước này.";
+            huongDan = kiemTra.getKyThuatVien() == null ? "Chờ lễ tân phân công KTV kiểm tra."
+                    : "Chỉ kỹ thuật viên được giao kiểm tra xe mới cập nhật được bước này.";
         } else if (dangKiemTra) {
             huongDan = "Thêm các hạng mục cần sửa trước khi kết thúc kiểm tra.";
         } else {
@@ -354,10 +378,19 @@ public class QLTienDoSuaChuaController {
                         "Kết thúc kiểm tra", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
             return;
         }
+        String ketQua = null;
+        if (cu == TrangThaiTienDo.DANG_SUA && phieuKiemTra.isCanBaoGia()) {
+            ketQua = JOptionPane.showInputDialog(view, "Kết quả kiểm tra gửi lễ tân (có thể để trống):",
+                    "Kết thúc kiểm tra", JOptionPane.PLAIN_MESSAGE);
+            if (ketQua == null) {
+                return;
+            }
+            ketQua = ketQua.trim();
+        }
         String ma = phieuKiemTra.getMaPhieuTNSC();
         try {
             boolean daLuu = NghiepVuPhieu.capNhatKiemTra(ma, cu, PhienDangNhap.maKyThuatVienDeLoc(),
-                    PhienDangNhap.getHienTai().getTenDangNhap());
+                    PhienDangNhap.getHienTai().getTenDangNhap(), ketQua);
             loadDanhSachPhieu(ma, daLuu);
             if (!daLuu) {
                 hienLoiTrangThai("Bước kiểm tra vừa thay đổi hoặc phiếu đã khóa. Dữ liệu đã được tải lại.");
@@ -435,6 +468,14 @@ public class QLTienDoSuaChuaController {
     }
 
     private void xuLyDoiTrangThaiHangMuc(ChiTietSuaChua_DichVu ct) {
+        if (phieuDangChon.isDaChotBaoGia() && phieuDangChon.getTrangThai() == TrangThaiPhieu.CHO_PHU_TUNG) {
+            hienLoiTrangThai("Chờ thủ kho xuất đủ phụ tùng đã chốt rồi mới cập nhật hạng mục sửa.");
+            return;
+        }
+        if (NghiepVuPhieu.choKhachChot(phieuDangChon)) {
+            hienLoiTrangThai("Chỉ bắt đầu sửa sau khi khách đã chốt báo giá.");
+            return;
+        }
         if (NghiepVuPhieu.dangChoKiemTra(phieuDangChon)) {
             hienLoiTrangThai("Kết thúc kiểm tra xe trước khi cập nhật hạng mục sửa.");
             return;
@@ -513,11 +554,24 @@ public class QLTienDoSuaChuaController {
             return;
         }
 
+        if (NghiepVuPhieu.choKhachChot(phieuDangChon)) {
+            try {
+                new BaoGiaSuaChuaController().deXuatPhuTung(view, phieuDangChon.getMaPhieuTNSC());
+            } catch (SQLException | IllegalArgumentException ex) {
+                hienLoiTrangThai(ex.getMessage());
+            }
+            return;
+        }
         try {
-            String maPYC = yeuCauDao.nextId();
-            view.getTxtMaYeuCau().setText(maPYC);
+            String maPhieu = phieuDangChon.getMaPhieuTNSC();
+            if (phieuDangChon.isCanBaoGia()) {
+                xemYeuCauXuatKho(maPhieu);
+                return;
+            }
+            view.getTxtMaYeuCau().setText(yeuCauDao.nextId());
         } catch (SQLException ex) {
-            view.getTxtMaYeuCau().setText("PYC00001");
+            hienLoiTrangThai(ex.getMessage());
+            return;
         }
 
         view.getTxtPhieuSuaChuaYC().setText(phieuDangChon.getMaPhieuTNSC());
@@ -532,12 +586,29 @@ public class QLTienDoSuaChuaController {
         view.getTxtNgayYeuCau().setText(LocalDateTime.now().format(DT_FMT));
         view.getBadgeTrangThaiYC().set("Chờ xuất", UIConstants.STATUS_WARNING);
 
-        // Bắt đầu rỗng: kỹ thuật viên tự tìm và thêm đúng phụ tùng cần cho phiếu này.
+        // Phiếu cũ chưa đi qua báo giá dùng màn hình yêu cầu thủ công.
         danhSachPhuTungYeuCau.clear();
 
         UIComponents.showError(view.getLblLoiSoLuongPT(), null);
         veDanhSachPhuTungYeuCau();
         view.hienThiManHinh(QLTienDoSuaChua.CARD_YEU_CAU_PT);
+    }
+
+    private void xemYeuCauXuatKho(String maPhieu) throws SQLException {
+        yeuCauDao.khoiPhucYeuCauChuaTao(maPhieu);
+        DefaultTableModel model = UIComponents.modelKhongSua("Mã yêu cầu", "Trạng thái", "Phụ tùng", "Lý do từ chối");
+        for (var yc : yeuCauDao.tomTatTheoPhieuSuaChua(maPhieu)) {
+            model.addRow(new Object[]{yc.ma(), yc.trangThai(), yc.phuTung(), yc.lyDoTuChoi()});
+        }
+        if (model.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(view, "Phiếu chưa có yêu cầu xuất kho.", "Yêu cầu xuất kho", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JTable bang = new JTable(model);
+        UIComponents.datDoRong(bang, 95, 105, 250, 180);
+        JScrollPane cuon = new JScrollPane(bang);
+        cuon.setPreferredSize(new Dimension(620, 160));
+        JOptionPane.showMessageDialog(view, cuon, "Yêu cầu xuất kho — " + maPhieu, JOptionPane.PLAIN_MESSAGE);
     }
 
     private void veDanhSachPhuTungYeuCau() {
@@ -696,7 +767,7 @@ public class QLTienDoSuaChuaController {
                 dsPhuTung = phuTungDao.findAll();
             }
             if (dsPhuTung.isEmpty()) {
-                JOptionPane.showMessageDialog(view, "Danh mục phụ tùng trong kho đang trống!",
+                JOptionPane.showMessageDialog(view, "Không tìm thấy phụ tùng phù hợp còn được phép yêu cầu.",
                         "Thông báo", JOptionPane.WARNING_MESSAGE);
                 return;
             }

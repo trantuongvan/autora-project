@@ -65,7 +65,9 @@ public class TestKho {
         kiemTraThongKeDoanhThu();
         kiemTraThongKeTuTinh();
         kiemTraDanhMuc();
-        kiemTraSaoLuu();
+        if (!java.util.Arrays.asList(args).contains("--bo-qua-sao-luu")) {
+            kiemTraSaoLuu();
+        }
         kiemTraDuyetMotLan();
         kiemTraTuChoi();
         kiemTraNhatKy();
@@ -270,7 +272,7 @@ public class TestKho {
     }
 
     private static void kiemTraKhoaTienDo() throws Exception {
-        kiem("Nhãn Chờ sửa là Chờ kiểm tra", TrangThaiPhieu.tuNhan("Chờ sửa") == TrangThaiPhieu.CHO_KIEM_TRA);
+        kiem("Nhãn Chờ sửa là trạng thái sau chốt báo giá", TrangThaiPhieu.tuNhan("Chờ sửa") == TrangThaiPhieu.CHO_SUA);
 
         String p = taoPhieu("Đang sửa");
         thucThi("INSERT INTO ChiTietSuaChua_DichVu (maPhieuTNSC, maDichVu, tienCongThucTe, trangThaiTienDo) VALUES ('" + p + "', 'DV0002', 1000, N'Chờ sửa')");
@@ -486,7 +488,8 @@ public class TestKho {
         String maCu = cu.getMaPhieuTNSC();
         kiem("Tiếp nhận lưu chủ xe lúc đó", "KHK1".equals(q("SELECT maKH FROM PhieuTiepNhanVaSuaChua WHERE maPhieuTNSC = '" + maCu + "'")));
         thucThi("UPDATE ChiTietSuaChua_DichVu SET trangThaiTienDo = N'Hoàn thành' WHERE maPhieuTNSC = '" + maCu + "'");
-        thucThi("UPDATE PhieuTiepNhanVaSuaChua SET trangThai = N'Hoàn thành' WHERE maPhieuTNSC = '" + maCu + "'");
+        // Mô phỏng phiếu đã sửa trước khi nâng cấp, để kiểm tra lịch sử chủ xe của hóa đơn cũ.
+        thucThi("UPDATE PhieuTiepNhanVaSuaChua SET canBaoGia = 0, trangThai = N'Hoàn thành' WHERE maPhieuTNSC = '" + maCu + "'");
         String ma = lap(maCu);
 
         Xe_Dao xeDao = new Xe_Dao();

@@ -1,7 +1,9 @@
 package controller;
 
 import com.itextpdf.text.DocumentException;
+import dao.BaoGiaSuaChua_Dao;
 import dao.HoaDon_Dao;
+import entity.BaoGiaSuaChua;
 import dao.Thue_Dao;
 import entity.ChiTietSuaChua_DichVu;
 import entity.ChiTietSuaChua_PhuTung;
@@ -49,6 +51,7 @@ public class ChiTietHoaDonController {
     private final NumberFormat dinhDangTien = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
 
     private HoaDon hoaDon;
+    private BaoGiaSuaChua baoGia;
     private double tongTienCong;
     private double tongTienPhuTung;
     private double tongHienTai;
@@ -77,6 +80,7 @@ public class ChiTietHoaDonController {
 
     private static final class DuLieu {
         HoaDon hoaDon;
+        BaoGiaSuaChua baoGia;
         PhieuTiepNhanVaSuaChua phieu;
         List<ChiTietSuaChua_DichVu> dichVu;
         List<ChiTietSuaChua_PhuTung> phuTung;
@@ -106,12 +110,16 @@ public class ChiTietHoaDonController {
                     return d;
                 }
                 if (maHD == null) {
-                    if (d.phieu.getTrangThai() != TrangThaiPhieu.HOAN_THANH || dao.coHoaDonHieuLuc(ma)) {
+                    if (d.phieu.getTrangThai() != TrangThaiPhieu.HOAN_THANH || d.phieu.isChiKiemTra()
+                            || NghiepVuPhieu.choKhachChot(d.phieu) || dao.coHoaDonHieuLuc(ma)) {
                         d.loi = "Phiếu " + ma + " chưa hoàn thành hoặc đã có hóa đơn.";
                         return d;
                     }
-                    d.khuyenMai = dao.findKhuyenMaiHopLe();
-                    d.thue = new Thue_Dao().findAll();
+                    d.baoGia = new BaoGiaSuaChua_Dao().timDaChot(ma);
+                    if (d.baoGia == null) {
+                        d.khuyenMai = dao.findKhuyenMaiHopLe();
+                        d.thue = new Thue_Dao().findAll();
+                    }
                     d.maDuDoan = dao.duDoanMaHD();
                 }
                 d.dichVu = dao.findDichVu(ma);
@@ -139,6 +147,7 @@ public class ChiTietHoaDonController {
 
     private void hienDuLieu(DuLieu d) {
         hoaDon = d.hoaDon;
+        baoGia = d.baoGia;
         Xe xe = d.phieu.getXe();
         KhachHang kh = xe.getKhachHang();
         view.setThongTin(
@@ -208,7 +217,18 @@ public class ChiTietHoaDonController {
             view.getCboHinhThuc().addItem(HinhThucThanhToan.CONG_NO);
         }
         // Mặc định chọn khuyến mãi giảm nhiều nhất; nhân viên vẫn đổi hoặc bỏ chọn được.
-        view.getCboKhuyenMai().setSelectedItem(NghiepVuHoaDon.khuyenMaiTotNhat(d.khuyenMai, tongTienCong, tongTienPhuTung));
+        if (baoGia == null) {
+            view.getCboKhuyenMai().setSelectedItem(NghiepVuHoaDon.khuyenMaiTotNhat(d.khuyenMai, tongTienCong, tongTienPhuTung));
+        } else {
+            view.getCboThue().addItem(baoGia.thue());
+            if (baoGia.maKM() != null) {
+                KhuyenMai km = new KhuyenMai(baoGia.maKM());
+                view.getCboKhuyenMai().addItem(km);
+                view.getCboKhuyenMai().setSelectedItem(km);
+            }
+            view.getCboKhuyenMai().setEnabled(false);
+            view.getCboThue().setEnabled(false);
+        }
         view.getCboKhuyenMai().addActionListener(e -> tinhLaiXemTruoc());
         view.getCboThue().addActionListener(e -> tinhLaiXemTruoc());
         ganSuKienThanhToan();
@@ -259,8 +279,12 @@ public class ChiTietHoaDonController {
     /** Chỉ để xem trước; số tiền thật được tính lại khi lưu. */
     private void tinhLaiXemTruoc() {
         Thue thue = (Thue) view.getCboThue().getSelectedItem();
-        HoaDon xemTruoc = NghiepVuHoaDon.tinhHoaDon(new PhieuTiepNhanVaSuaChua(maPhieu), (KhuyenMai) view.getCboKhuyenMai().getSelectedItem(), thue,
-                (HinhThucThanhToan) view.getCboHinhThuc().getSelectedItem(), tongTienCong, tongTienPhuTung);
+        PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(maPhieu);
+        HinhThucThanhToan hinhThuc = (HinhThucThanhToan) view.getCboHinhThuc().getSelectedItem();
+        HoaDon xemTruoc = baoGia == null
+                ? NghiepVuHoaDon.tinhHoaDon(phieu, (KhuyenMai) view.getCboKhuyenMai().getSelectedItem(), thue,
+                        hinhThuc, tongTienCong, tongTienPhuTung)
+                : NghiepVuHoaDon.tuBaoGia(phieu, baoGia, hinhThuc);
         tongHienTai = xemTruoc.getTongThanhToan();
         hienTongHop(xemTruoc.getTongTienCong(), xemTruoc.getTongTienPhuTung(), xemTruoc.getTongTienGiam(),
                 thue == null ? 0 : thue.getThueSuat(), xemTruoc.getTongTienVAT(), tongHienTai);

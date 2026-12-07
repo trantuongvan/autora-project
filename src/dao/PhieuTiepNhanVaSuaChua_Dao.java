@@ -27,7 +27,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
     private static final String SELECT_JOIN =
             "SELECT p.maPhieuTNSC, p.yeuCauBanDau, p.soKm, p.mucNhienLieu, "
             + "p.trayXuoc, p.taiSanTrenXe, p.thoiGianTiepNhan, p.thoiGianDuKien, "
-            + "p.trangThai, p.danhGiaNoiThat, p.ghiChu, "
+            + "tt.trangThai, p.danhGiaNoiThat, p.ghiChu, " + BaoGiaSuaChua_Dao.COT_TRANG_THAI + ", "
             + "p.phuTungDuKien, p.ghiChuKyThuat, p.uuTien, "
             + COT_XE + ", "
             + NhanVien_Dao.cotNhanVien("n", "lap_") + ", "
@@ -36,7 +36,8 @@ public class PhieuTiepNhanVaSuaChua_Dao {
             + "JOIN Xe x ON x.bienSo = p.bienSo "
             + "JOIN KhachHang k ON k.maKH = p.maKH "
             + "JOIN NhanVien n ON n.maNV = p.maNV_LapPhieu "
-            + "LEFT JOIN NhanVien pt ON pt.maNV = p.maNV_PhuTrach ";
+            + "LEFT JOIN NhanVien pt ON pt.maNV = p.maNV_PhuTrach "
+            + "CROSS APPLY (VALUES (" + BaoGiaSuaChua_Dao.TRANG_THAI_HIEN_THI + ")) tt(trangThai) ";
 
     static final String NOT_LOCKED =
             "NOT EXISTS (SELECT 1 FROM HoaDon h "
@@ -50,7 +51,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
         String sql = SELECT_JOIN
                 + "WHERE (? = N'' OR p.maPhieuTNSC LIKE ? OR p.bienSo LIKE ? "
                 + "OR k.hoTen LIKE ? OR k.soDienThoai LIKE ?) "
-                + "AND (? = N'' OR p.trangThai = ?) ";
+                + "AND (? = N'' OR tt.trangThai = ?) ";
 
         if (tuNgay != null) {
             sql += "AND p.thoiGianTiepNhan >= ? ";
@@ -197,15 +198,17 @@ public class PhieuTiepNhanVaSuaChua_Dao {
 
     private void insertDichVu(Connection connection, String maPhieu, List<DichVu> dichVu,
             PhanCongTuDong.KetQua phanCong) throws SQLException {
-        String sql = "INSERT INTO ChiTietSuaChua_DichVu (maPhieuTNSC, maDichVu, tienCongThucTe, maNV_KyThuat) VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO ChiTietSuaChua_DichVu (maPhieuTNSC, maDichVu, tienCongThucTe, maNV_KyThuat) "
+                + "SELECT ?, maDichVu, tienCong, ? FROM DichVu WHERE maDichVu = ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (DichVu dv : dichVu) {
                 NhanVien tho = phanCong.getPhanCong().get(dv);
                 statement.setString(1, maPhieu);
-                statement.setString(2, dv.getMaDichVu());
-                statement.setDouble(3, dv.getTienCong());
-                statement.setString(4, tho == null ? null : tho.getMaNV());
-                statement.executeUpdate();
+                statement.setString(2, tho == null ? null : tho.getMaNV());
+                statement.setString(3, dv.getMaDichVu());
+                if (statement.executeUpdate() != 1) {
+                    throw new SQLException("Dịch vụ " + dv.getMaDichVu() + " không còn trong danh mục.");
+                }
             }
         }
     }
@@ -255,7 +258,18 @@ public class PhieuTiepNhanVaSuaChua_Dao {
     /** Lưu KTV phụ trách và ghi chú kỹ thuật; trả về false khi phiếu đã bị khóa bởi hóa đơn. */
     public boolean capNhatPhanCong(String ma, String maNVPhuTrach, String ghiChuKyThuat) throws SQLException {
         try (Connection connection = ConnectDB.getConnection()) {
-            return capNhatPhanCong(connection, ma, maNVPhuTrach, ghiChuKyThuat);
+            connection.setAutoCommit(false);
+            try {
+                if (!khoaDeCapNhat(connection, ma) || !capNhatPhanCong(connection, ma, maNVPhuTrach, ghiChuKyThuat)) {
+                    connection.rollback();
+                    return false;
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException | RuntimeException ex) {
+                connection.rollback();
+                throw ex;
+            }
         }
     }
 
@@ -263,6 +277,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
             throws SQLException {
         String sql = "UPDATE p SET maNV_PhuTrach = moi.maNV, ghiChuKyThuat = ? FROM PhieuTiepNhanVaSuaChua p "
                 + "CROSS JOIN (VALUES (?)) moi(maNV) WHERE p.maPhieuTNSC = ? AND " + NOT_LOCKED
+                + " AND " + BaoGiaSuaChua_Dao.DUOC_SUA_NOI_DUNG
                 + " AND (p.maNV_PhuTrach = moi.maNV OR " + NhanVien_Dao.KTV_MOI_HOP_LE + ")";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, ghiChuKyThuat);
@@ -277,9 +292,9 @@ public class PhieuTiepNhanVaSuaChua_Dao {
         String sql = "INSERT INTO PhieuTiepNhanVaSuaChua "
                 + "(maPhieuTNSC, yeuCauBanDau, soKm, mucNhienLieu, trayXuoc, "
                 + "taiSanTrenXe, thoiGianTiepNhan, thoiGianDuKien, "
-                + "trangThai, bienSo, maNV_LapPhieu, danhGiaNoiThat, ghiChu, phuTungDuKien, uuTien, maNV_PhuTrach, maKH) "
+                + "trangThai, bienSo, maNV_LapPhieu, danhGiaNoiThat, ghiChu, phuTungDuKien, uuTien, maNV_PhuTrach, maKH, canBaoGia) "
                 // Lưu chủ xe lúc tiếp nhận: xe đổi chủ về sau thì phiếu và hóa đơn cũ vẫn đúng người.
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT maKH FROM Xe WHERE bienSo = ?))";
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT maKH FROM Xe WHERE bienSo = ?), ?)";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, phieu.getMaPhieuTNSC());
             statement.setString(2, phieu.getYeuCauBanDau());
@@ -306,6 +321,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
             statement.setString(15, phieu.getUuTien().getText());
             statement.setString(16, phieu.getNhanVienPhuTrach() == null ? null : phieu.getNhanVienPhuTrach().getMaNV());
             statement.setString(17, phieu.getXe().getBienSo());
+            statement.setBoolean(18, phieu.isCanBaoGia());
             return statement.executeUpdate() == 1;
         }
     }
@@ -316,7 +332,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
                 + "trayXuoc = ?, taiSanTrenXe = ?, thoiGianTiepNhan = ?, "
                 + "thoiGianDuKien = ?, danhGiaNoiThat = ?, ghiChu = ?, phuTungDuKien = ?, uuTien = ? "
                 + "FROM PhieuTiepNhanVaSuaChua p "
-                + "WHERE p.maPhieuTNSC = ? AND " + NOT_LOCKED;
+                + "WHERE p.maPhieuTNSC = ? AND " + NOT_LOCKED + " AND " + BaoGiaSuaChua_Dao.DUOC_SUA_NOI_DUNG;
         try (Connection connection = ConnectDB.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, phieu.getYeuCauBanDau());
@@ -350,7 +366,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
     public boolean huy(String ma, String tenDangNhap) throws SQLException {
         String sqlCu = "SELECT trangThai FROM PhieuTiepNhanVaSuaChua WHERE maPhieuTNSC = ?";
         String sql = "UPDATE p SET trangThai = N'Đã hủy' FROM PhieuTiepNhanVaSuaChua p "
-                + "WHERE p.maPhieuTNSC = ? AND p.trangThai <> N'Đã hủy' "
+                + "WHERE p.maPhieuTNSC = ? AND p.trangThai <> N'Đã hủy' AND " + BaoGiaSuaChua_Dao.DUOC_SUA_NOI_DUNG + " "
                 + "AND NOT EXISTS (SELECT 1 FROM HoaDon h "
                 + "WHERE h.maPhieuTNSC = p.maPhieuTNSC AND h.trangThaiThanhToan <> N'Đã hủy') "
                 + "AND NOT EXISTS (SELECT 1 FROM PhieuBanGiao b "
@@ -361,6 +377,9 @@ public class PhieuTiepNhanVaSuaChua_Dao {
             connection.setAutoCommit(false);
             try (PreparedStatement doc = connection.prepareStatement(sqlCu);
                     PreparedStatement statement = connection.prepareStatement(sql)) {
+                if (!khoaDeCapNhat(connection, ma)) {
+                    return false;
+                }
                 doc.setString(1, ma);
                 String cu;
                 try (ResultSet rs = doc.executeQuery()) {
@@ -374,6 +393,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
                     connection.rollback();
                     return false;
                 }
+                BaoGiaSuaChua_Dao.huyBanCho(connection, ma);
                 new NhatKy_Dao().ghi(connection, tenDangNhap, "Hủy phiếu sửa chữa", ma, cu, TrangThaiPhieu.DA_HUY.getText());
                 connection.commit();
                 return true;
@@ -445,6 +465,7 @@ public class PhieuTiepNhanVaSuaChua_Dao {
                 TrangThaiPhieu.fromDb(rs.getString("trangThai")),
                 docXe(rs),
                 NhanVien_Dao.docNhanVien(rs, "lap_"));
+        BaoGiaSuaChua_Dao.docTrangThai(rs, phieu);
         phieu.setDanhGiaNoiThat(rs.getString("danhGiaNoiThat"));
         phieu.setGhiChu(rs.getString("ghiChu"));
         phieu.setPhuTungDuKien(rs.getString("phuTungDuKien"));

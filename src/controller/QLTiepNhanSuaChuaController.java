@@ -75,10 +75,7 @@ public class QLTiepNhanSuaChuaController {
         try {
             DefaultListModel<DichVu> model = (DefaultListModel<DichVu>) view.getLstDichVu().getModel();
             for (DichVu dv : dichVuDao.findAll()) {
-                // Kiểm tra tổng quát chỉ tự thêm khi để trống, chọn kèm dịch vụ khác sẽ giữ phiếu ở Chờ kiểm tra.
-                if (!DichVu.MA_KIEM_TRA_TONG_QUAT.equals(dv.getMaDichVu())) {
-                    model.addElement(dv);
-                }
+                model.addElement(dv);
             }
         } catch (SQLException ex) {
             hienLoiDuLieu("Không thể tải danh mục dịch vụ.", ex);
@@ -133,7 +130,6 @@ public class QLTiepNhanSuaChuaController {
             view.getTxtTaiSan().setText(p.getTaiSanTrenXe());
             view.getTxtGhiChu().setText(p.getGhiChu());
             view.getTxtYeuCau().setText(p.getYeuCauBanDau());
-            view.getTxtPhuTungDuKien().setText(p.getPhuTungDuKien());
             view.getCboTrangThai().setSelectedItem(p.getTrangThai());
             view.getTxtDuKien().setText(p.getThoiGianDuKien() == null ? "" : p.getThoiGianDuKien().format(DINH_DANG_GIO));
             view.getRadKhan().setSelected(p.getUuTien() == MucUuTien.KHAN);
@@ -252,7 +248,7 @@ public class QLTiepNhanSuaChuaController {
             PhieuTiepNhanVaSuaChua p = docPhieu();
             if (phieuDangSua != null) {
                 if (!dao.update(p)) {
-                    view.hienLoi("Phiếu đã có hóa đơn hoặc đã hủy nên không thể sửa.");
+                    view.hienLoi("Phiếu đã chốt báo giá, đã có hóa đơn hoặc đã hủy nên không thể sửa.");
                     return;
                 }
             } else if (!taoPhieuMoi(p)) {
@@ -284,7 +280,6 @@ public class QLTiepNhanSuaChuaController {
         p.setTaiSanTrenXe(batBuoc(view.getTxtTaiSan().getText(), "Tài sản trên xe"));
         p.setGhiChu(view.getTxtGhiChu().getText());
         p.setYeuCauBanDau(batBuoc(view.getTxtYeuCau().getText(), "Yêu cầu của khách"));
-        p.setPhuTungDuKien(view.getTxtPhuTungDuKien().getText());
         p.setUuTien(view.getRadKhan().isSelected() ? MucUuTien.KHAN : MucUuTien.THUONG);
         // Phiếu mới chưa tự chọn ngày thì để DAO tính lại, không lấy bản xem trước đã cũ.
         p.setThoiGianDuKien(phieuDangSua == null && !datTay ? null : docDuKien(view.getTxtDuKien().getText()));

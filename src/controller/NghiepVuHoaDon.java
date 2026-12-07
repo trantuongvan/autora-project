@@ -1,6 +1,8 @@
 package controller;
 
+import dao.BaoGiaSuaChua_Dao;
 import dao.HoaDon_Dao;
+import entity.BaoGiaSuaChua;
 import dao.Thue_Dao;
 import entity.ChiTietSuaChua_DichVu;
 import entity.ChiTietSuaChua_PhuTung;
@@ -119,6 +121,13 @@ public final class NghiepVuHoaDon {
         return new HoaDon(phieu, km, thue, hinhThuc, trangThai, cong, phuTung, giam, vat, sauGiam + vat);
     }
 
+    public static HoaDon tuBaoGia(PhieuTiepNhanVaSuaChua phieu, BaoGiaSuaChua baoGia, HinhThucThanhToan hinhThuc) {
+        KhuyenMai km = baoGia.maKM() == null ? null : new KhuyenMai(baoGia.maKM());
+        return new HoaDon(phieu, km, baoGia.thue(), hinhThuc,
+                hinhThuc == HinhThucThanhToan.CONG_NO ? TrangThaiHoaDon.CONG_NO : TrangThaiHoaDon.DA_THANH_TOAN,
+                baoGia.tienCong(), baoGia.tienPhuTung(), baoGia.tienGiam(), baoGia.tienVAT(), baoGia.tongTien());
+    }
+
     /** Chỉ khách được duyệt mới được ghi nợ; các hình thức khác ai cũng dùng được. */
     public static boolean duocThanhToanBang(KhachHang khach, HinhThucThanhToan hinhThuc) {
         return hinhThuc != HinhThucThanhToan.CONG_NO || khach.isDuocGhiNo();
@@ -166,9 +175,6 @@ public final class NghiepVuHoaDon {
      */
     public static String lapHoaDon(String maPhieu, String maKM, String maThue, HinhThucThanhToan hinhThuc, Double tienKhachDua,
             String maNV) throws SQLException {
-        if (maThue == null) {
-            throw new IllegalArgumentException("Vui lòng chọn loại thuế.");
-        }
         HoaDon_Dao dao = new HoaDon_Dao();
         PhieuTiepNhanVaSuaChua phieu = dao.findThongTinPhieu(maPhieu);
         if (phieu == null) {
@@ -176,6 +182,17 @@ public final class NghiepVuHoaDon {
         }
         if (!duocThanhToanBang(phieu.getXe().getKhachHang(), hinhThuc)) {
             throw new IllegalArgumentException("Khách hàng của phiếu " + maPhieu + " không được phép ghi nợ.");
+        }
+        BaoGiaSuaChua baoGia = new BaoGiaSuaChua_Dao().timDaChot(maPhieu);
+        if (baoGia != null) {
+            HoaDon hoaDon = tuBaoGia(phieu, baoGia, hinhThuc);
+            if (!duTien(hinhThuc, tienKhachDua, hoaDon.getTongThanhToan())) {
+                throw new IllegalArgumentException("Tiền khách đưa chưa đủ tổng thanh toán.");
+            }
+            return dao.lapHoaDon(maPhieu, hoaDon, maNV);
+        }
+        if (maThue == null) {
+            throw new IllegalArgumentException("Vui lòng chọn loại thuế.");
         }
         KhuyenMai km = null;
         if (maKM != null) {

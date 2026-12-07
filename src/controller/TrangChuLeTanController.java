@@ -123,12 +123,12 @@ public class TrangChuLeTanController {
     static int[] demTheoTrangThai(List<PhieuTiepNhanVaSuaChua> dsPhieu) {
         int[] dem = new int[3];
         for (PhieuTiepNhanVaSuaChua p : dsPhieu) {
-            if (p.getTrangThai() == entity.TrangThaiPhieu.CHO_KIEM_TRA) {
+            if (p.getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA) {
                 dem[0]++;
-            } else if (NghiepVuPhieu.phanTramHoanTat(p) < 100) {
+            } else if (p.getTrangThai() == TrangThaiPhieu.DANG_SUA) {
                 dem[1]++;
             }
-            if (NghiepVuPhieu.duDieuKienBanGiao(p)) {
+            if (p.getTrangThai() == TrangThaiPhieu.HOAN_THANH && NghiepVuPhieu.duDieuKienBanGiao(p)) {
                 dem[2]++;
             }
         }
@@ -138,23 +138,21 @@ public class TrangChuLeTanController {
     private static List<Object[]> thanhDong(List<PhieuTiepNhanVaSuaChua> dsPhieu) {
         List<Object[]> rows = new ArrayList<>();
         for (PhieuTiepNhanVaSuaChua p : dsPhieu) {
-            boolean ready = NghiepVuPhieu.duDieuKienBanGiao(p);
-            int progress = NghiepVuPhieu.phanTramHoanTat(p);
-            String status;
-            if (ready) {
-                status = "Chờ bàn giao";
-            } else if (p.getTrangThai() == TrangThaiPhieu.CHO_KIEM_TRA) {
-                status = "Chờ tiếp nhận";
-            } else if (progress == 100) {
-                status = "Chờ xử lý hóa đơn";
-            } else {
-                status = "Đang sửa • " + progress + "%";
-            }
+            TrangThaiPhieu trangThai = p.getTrangThai();
+            boolean ready = trangThai == TrangThaiPhieu.HOAN_THANH && NghiepVuPhieu.duDieuKienBanGiao(p);
+            String status = switch (trangThai) {
+                case CHO_KIEM_TRA -> "Chờ tiếp nhận";
+                case DANG_SUA -> trangThai.getText() + " • " + NghiepVuPhieu.phanTramHoanTat(p) + "%";
+                case HOAN_THANH -> ready ? "Chờ bàn giao" : "Chờ xử lý hóa đơn";
+                default -> trangThai.getText();
+            };
 
             String action;
             if (ready) {
                 action = "Bàn giao →";
-            } else if (progress == 0) {
+            } else if (trangThai == TrangThaiPhieu.CHO_BAO_GIA || trangThai == TrangThaiPhieu.CHO_KHACH_XAC_NHAN) {
+                action = "Báo giá →";
+            } else if (trangThai == TrangThaiPhieu.CHO_KIEM_TRA) {
                 action = "Hồ sơ xe";
             } else {
                 action = "Xem phiếu";

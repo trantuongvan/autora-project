@@ -15,6 +15,9 @@ public class PhieuTiepNhanVaSuaChua {
     private LocalDateTime thoiGianTiepNhan;
     private LocalDateTime thoiGianDuKien;
     private TrangThaiPhieu trangThai;
+    private boolean canBaoGia;
+    private boolean daChotBaoGia;
+    private boolean chiKiemTra;
     private Xe xe;
     private NhanVien nhanVienLap;
     private String danhGiaNoiThat = "";
@@ -139,6 +142,13 @@ public class PhieuTiepNhanVaSuaChua {
     public TrangThaiPhieu getTrangThai() {
         return trangThai;
     }
+
+    public boolean isCanBaoGia() { return canBaoGia; }
+    public void setCanBaoGia(boolean canBaoGia) { this.canBaoGia = canBaoGia; }
+    public boolean isDaChotBaoGia() { return daChotBaoGia; }
+    public void setDaChotBaoGia(boolean daChotBaoGia) { this.daChotBaoGia = daChotBaoGia; }
+    public boolean isChiKiemTra() { return chiKiemTra; }
+    public void setChiKiemTra(boolean chiKiemTra) { this.chiKiemTra = chiKiemTra; }
 
     public void setTrangThai(TrangThaiPhieu trangThai) {
         if (trangThai == null) {

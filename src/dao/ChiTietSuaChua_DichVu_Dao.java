@@ -21,7 +21,8 @@ public class ChiTietSuaChua_DichVu_Dao {
             + "WHERE h.maPhieuTNSC = c.maPhieuTNSC "
             + "AND h.trangThaiThanhToan <> N'Đã hủy') "
             + "AND NOT EXISTS (SELECT 1 FROM PhieuTiepNhanVaSuaChua p "
-            + "WHERE p.maPhieuTNSC = c.maPhieuTNSC AND p.trangThai = N'Đã hủy')";
+            + "WHERE p.maPhieuTNSC = c.maPhieuTNSC AND (p.trangThai = N'Đã hủy' OR NOT ("
+            + BaoGiaSuaChua_Dao.DUOC_SUA_NOI_DUNG + ")))";
 
     /** Cột và nguồn để nạp dòng dịch vụ cùng dịch vụ và kỹ thuật viên: bí danh c, d, n. */
     static final String COT_DICH_VU = "c.trangThaiTienDo, c.tienCongThucTe, d.maDichVu, d.tenDichVu, d.tienCong, "
@@ -67,7 +68,8 @@ public class ChiTietSuaChua_DichVu_Dao {
                 + "WHERE h.maPhieuTNSC = ? "
                 + "AND h.trangThaiThanhToan <> N'Đã hủy') "
                 + "AND NOT EXISTS (SELECT 1 FROM PhieuTiepNhanVaSuaChua p "
-                + "WHERE p.maPhieuTNSC = ? AND p.trangThai IN (N'Đã hủy', N'Hoàn thành'))";
+                + "WHERE p.maPhieuTNSC = ? AND (p.trangThai IN (N'Đã hủy', N'Hoàn thành') OR NOT ("
+                + BaoGiaSuaChua_Dao.DUOC_SUA_NOI_DUNG + ")))";
         try (Connection connection = ConnectDB.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, maPhieu);
@@ -137,6 +139,7 @@ public class ChiTietSuaChua_DichVu_Dao {
                         duKien.executeUpdate();
                     }
                 }
+                BaoGiaSuaChua_Dao.huyBanCho(connection, maPhieu);
                 new NhatKy_Dao().ghi(connection, tenDangNhap, "Thêm hạng mục sau kiểm tra", maPhieu, null, ma.toString());
                 connection.commit();
                 return true;
@@ -150,7 +153,8 @@ public class ChiTietSuaChua_DichVu_Dao {
     public boolean update(ChiTietSuaChua_DichVu chiTiet) throws SQLException {
         String sql = "UPDATE c SET maNV_KyThuat = ?, tienCongThucTe = ? "
                 + "FROM ChiTietSuaChua_DichVu c "
-                + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? AND " + NOT_LOCKED;
+                + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? AND " + NOT_LOCKED
+                + " AND EXISTS (SELECT 1 FROM PhieuTiepNhanVaSuaChua p WHERE p.maPhieuTNSC = c.maPhieuTNSC AND p.canBaoGia = 0)";
         try (Connection connection = ConnectDB.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             if (chiTiet.getKyThuatVien() == null) {
@@ -171,7 +175,7 @@ public class ChiTietSuaChua_DichVu_Dao {
      */
     public boolean luuPhanCong(String maPhieu, List<ChiTietSuaChua_DichVu> dong, String maNVPhuTrach,
             String ghiChuKyThuat, String tenDangNhap) throws SQLException {
-        String sqlCu = "SELECT tienCongThucTe FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = ? AND maDichVu = ?";
+        String sqlCu = "SELECT tienCongThucTe, maNV_KyThuat, trangThaiTienDo FROM ChiTietSuaChua_DichVu WHERE maPhieuTNSC = ? AND maDichVu = ?";
         String sql = "UPDATE c SET maNV_KyThuat = moi.maNV, tienCongThucTe = ? FROM ChiTietSuaChua_DichVu c "
                 + "CROSS JOIN (VALUES (?)) moi(maNV) "
                 + "WHERE c.maPhieuTNSC = ? AND c.maDichVu = ? AND " + NOT_LOCKED
@@ -184,27 +188,44 @@ public class ChiTietSuaChua_DichVu_Dao {
                     connection.rollback();
                     return false;
                 }
+                boolean canBaoGia = BaoGiaSuaChua_Dao.coDong(connection,
+                        "SELECT 1 FROM PhieuTiepNhanVaSuaChua WHERE maPhieuTNSC = ? AND canBaoGia = 1", maPhieu);
+                boolean khoaTienCong = canBaoGia || BaoGiaSuaChua_Dao.coDong(connection,
+                        "SELECT 1 FROM TaiKhoan WHERE tenDangNhap = ? AND vaiTro = N'Lễ tân'", tenDangNhap);
                 NhatKy_Dao nhatKy = new NhatKy_Dao();
+                boolean doiNoiDungBaoGia = false;
                 for (ChiTietSuaChua_DichVu d : dong) {
                     doc.setString(1, maPhieu);
                     doc.setString(2, d.getDichVu().getMaDichVu());
                     double cu;
+                    String maTho = d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV();
+                    boolean doiTho;
                     try (ResultSet rs = doc.executeQuery()) {
                         if (!rs.next()) {
                             connection.rollback();
                             return false;
                         }
                         cu = rs.getDouble(1);
+                        doiTho = !java.util.Objects.equals(maTho, rs.getString("maNV_KyThuat"));
+                        if (doiTho && canBaoGia && DichVu.MA_KIEM_TRA_TONG_QUAT.equals(d.getDichVu().getMaDichVu())
+                                && !TrangThaiTienDo.CHO_SUA.getText().equals(rs.getString("trangThaiTienDo"))) {
+                            throw new IllegalArgumentException("Không đổi người kiểm tra sau khi đã bắt đầu kiểm tra.");
+                        }
                     }
-                    ghi.setDouble(1, d.getTienCongThucTe());
-                    ghi.setString(2, d.getKyThuatVien() == null ? null : d.getKyThuatVien().getMaNV());
+                    double tienCong = khoaTienCong ? cu : d.getTienCongThucTe();
+                    if (!doiTho && cu == tienCong) {
+                        continue;
+                    }
+                    ghi.setDouble(1, tienCong);
+                    ghi.setString(2, maTho);
                     ghi.setString(3, maPhieu);
                     ghi.setString(4, d.getDichVu().getMaDichVu());
                     if (ghi.executeUpdate() != 1) {
                         connection.rollback();
                         return false;
                     }
-                    if (cu != d.getTienCongThucTe()) {
+                    doiNoiDungBaoGia = true;
+                    if (cu != tienCong) {
                         nhatKy.ghi(connection, tenDangNhap, "Sửa tiền công", maPhieu + " / " + d.getDichVu().getMaDichVu(),
                                 String.valueOf((long) cu), String.valueOf((long) d.getTienCongThucTe()));
                     }
@@ -212,6 +233,9 @@ public class ChiTietSuaChua_DichVu_Dao {
                 if (!new PhieuTiepNhanVaSuaChua_Dao().capNhatPhanCong(connection, maPhieu, maNVPhuTrach, ghiChuKyThuat)) {
                     connection.rollback();
                     return false;
+                }
+                if (doiNoiDungBaoGia) {
+                    BaoGiaSuaChua_Dao.huyBanCho(connection, maPhieu);
                 }
                 connection.commit();
                 return true;
@@ -243,6 +267,7 @@ public class ChiTietSuaChua_DichVu_Dao {
                 c.rollback();
                 return false;
             }
+            BaoGiaSuaChua_Dao.huyBanCho(c, maPhieu);
             TienDoSuaChua_Dao.luuTrangThaiTheoTienDo(c, maPhieu, tinhTrangThai);
             c.commit();
             return true;

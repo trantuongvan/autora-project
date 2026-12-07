@@ -30,13 +30,14 @@ public class HoaDon_Dao {
     private static final String SELECT_HOA_DON =
             "SELECT h.maHD, h.maPhieuTNSC, h.ngayLap, h.tongTienCong, h.tongTienPhuTung, h.tongTienGiam, "
             + "h.tongTienVAT, h.tongThanhToan, h.hinhThucThanhToan, h.trangThaiThanhToan, h.lyDoHuy, "
-            + "h.maKM, t.maThue, t.tenLoaiThue, t.thueSuat, "
+            + "h.maKM, t.maThue, t.tenLoaiThue, COALESCE(b.thueSuat, t.thueSuat) AS thueSuat, "
             + PhieuTiepNhanVaSuaChua_Dao.COT_XE + " "
             + "FROM HoaDon h "
             + "JOIN PhieuTiepNhanVaSuaChua p ON p.maPhieuTNSC = h.maPhieuTNSC "
             + "JOIN Xe x ON x.bienSo = p.bienSo "
             + "JOIN KhachHang k ON k.maKH = p.maKH "
-            + "LEFT JOIN Thue t ON t.maThue = h.maThue ";
+            + "LEFT JOIN Thue t ON t.maThue = h.maThue "
+            + "LEFT JOIN BaoGiaSuaChua b ON b.maPhieuTNSC = p.maPhieuTNSC AND b.trangThai = 'DA_CHOT' ";
 
     private static final String SINH_MA_HD =
             "SELECT 'HD' + RIGHT('000000' + CAST(COALESCE(MAX(TRY_CONVERT(INT, SUBSTRING(maHD, 3, 18))), 0) + 1 "
@@ -45,8 +46,7 @@ public class HoaDon_Dao {
     private static final String KHUYEN_MAI_HOP_LE =
             "KhuyenMai.trangThai = 1 "
             + "AND CAST(GETDATE() AS DATE) BETWEEN CAST(KhuyenMai.thoiGianBatDau AS DATE) AND CAST(KhuyenMai.thoiGianKetThuc AS DATE) "
-            + "AND (KhuyenMai.soLuotToiDa IS NULL OR (SELECT COUNT(*) FROM HoaDon h WHERE h.maKM = KhuyenMai.maKM "
-            + "AND h.trangThaiThanhToan <> N'Đã hủy') < KhuyenMai.soLuotToiDa)";
+            + "AND (KhuyenMai.soLuotToiDa IS NULL OR " + KhuyenMai_Dao.SO_LUOT_DA_DUNG + " < KhuyenMai.soLuotToiDa)";
 
     private final NhatKy_Dao nhatKyDao = new NhatKy_Dao();
 
@@ -108,7 +108,8 @@ public class HoaDon_Dao {
     public List<PhieuTiepNhanVaSuaChua> findPhieuChoLap() throws SQLException {
         String sql = "SELECT p.maPhieuTNSC, " + PhieuTiepNhanVaSuaChua_Dao.COT_XE + " FROM PhieuTiepNhanVaSuaChua p "
                 + "JOIN Xe x ON x.bienSo = p.bienSo JOIN KhachHang k ON k.maKH = p.maKH "
-                + "WHERE p.trangThai = N'Hoàn thành' AND NOT EXISTS (SELECT 1 FROM HoaDon h "
+                + "WHERE p.trangThai = N'Hoàn thành' AND p.chiKiemTra = 0 AND " + BaoGiaSuaChua_Dao.DUOC_THUC_HIEN
+                + " AND NOT EXISTS (SELECT 1 FROM HoaDon h "
                 + "WHERE h.maPhieuTNSC = p.maPhieuTNSC AND h.trangThaiThanhToan <> N'Đã hủy') "
                 + "ORDER BY p.thoiGianTiepNhan DESC";
         List<PhieuTiepNhanVaSuaChua> ketQua = new ArrayList<>();
@@ -127,7 +128,7 @@ public class HoaDon_Dao {
 
     /** Phiếu kèm xe và chủ xe; null khi không có phiếu. */
     public PhieuTiepNhanVaSuaChua findThongTinPhieu(String maPhieu) throws SQLException {
-        String sql = "SELECT p.maPhieuTNSC, p.trangThai, " + PhieuTiepNhanVaSuaChua_Dao.COT_XE + " "
+        String sql = "SELECT p.maPhieuTNSC, p.trangThai, " + BaoGiaSuaChua_Dao.COT_TRANG_THAI + ", " + PhieuTiepNhanVaSuaChua_Dao.COT_XE + " "
                 + "FROM PhieuTiepNhanVaSuaChua p JOIN Xe x ON x.bienSo = p.bienSo "
                 + "JOIN KhachHang k ON k.maKH = p.maKH WHERE p.maPhieuTNSC = ?";
         try (Connection connection = ConnectDB.getConnection();
@@ -139,6 +140,7 @@ public class HoaDon_Dao {
                 }
                 PhieuTiepNhanVaSuaChua phieu = new PhieuTiepNhanVaSuaChua(rs.getString("maPhieuTNSC"));
                 phieu.setTrangThai(TrangThaiPhieu.fromDb(rs.getString("trangThai")));
+                BaoGiaSuaChua_Dao.docTrangThai(rs, phieu);
                 phieu.setXe(PhieuTiepNhanVaSuaChua_Dao.docXe(rs));
                 return phieu;
             }
@@ -207,9 +209,22 @@ public class HoaDon_Dao {
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try {
+                if (!PhieuTiepNhanVaSuaChua_Dao.khoaDeCapNhat(connection, maPhieu)) {
+                    throw new SQLException("Phiếu sửa chữa không tồn tại.");
+                }
                 kiemTraPhieu(connection, maPhieu);
-                if (hoaDon.getKhuyenMai() != null && !khuyenMaiConHieuLuc(connection, hoaDon.getKhuyenMai().getMaKM())) {
-                    throw new SQLException("Khuyến mãi " + hoaDon.getKhuyenMai().getMaKM() + " đã hết hạn, ngừng áp dụng hoặc hết lượt.");
+                entity.BaoGiaSuaChua baoGia = BaoGiaSuaChua_Dao.doc(connection, maPhieu, true);
+                if (baoGia == null && hoaDon.getKhuyenMai() != null) {
+                    giuLuotKhuyenMai(connection, hoaDon.getKhuyenMai().getMaKM());
+                }
+                if (baoGia != null && (BaoGiaSuaChua_Dao.conThieuPhuTung(connection, maPhieu)
+                        || baoGia.tienCong() != hoaDon.getTongTienCong() || baoGia.tienPhuTung() != hoaDon.getTongTienPhuTung()
+                        || baoGia.tienGiam() != hoaDon.getTongTienGiam() || baoGia.tienVAT() != hoaDon.getTongTienVAT()
+                        || baoGia.tongTien() != hoaDon.getTongThanhToan()
+                        || !baoGia.thue().getMaThue().equals(hoaDon.getThue().getMaThue())
+                        || !java.util.Objects.equals(baoGia.maKM(),
+                                hoaDon.getKhuyenMai() == null ? null : hoaDon.getKhuyenMai().getMaKM()))) {
+                    throw new SQLException("Hóa đơn phải khớp báo giá đã chốt và phụ tùng đã xuất đủ.");
                 }
                 if (Math.round(docTienCong(connection, maPhieu)) != hoaDon.getTongTienCong()
                         || Math.round(docTienPhuTung(connection, maPhieu)) != hoaDon.getTongTienPhuTung()) {
@@ -227,12 +242,16 @@ public class HoaDon_Dao {
     }
 
     private static void kiemTraPhieu(Connection connection, String maPhieu) throws SQLException {
-        String sql = "SELECT p.trangThai FROM PhieuTiepNhanVaSuaChua p WHERE p.maPhieuTNSC = ?";
+        String sql = "SELECT p.trangThai, " + BaoGiaSuaChua_Dao.COT_TRANG_THAI
+                + " FROM PhieuTiepNhanVaSuaChua p WHERE p.maPhieuTNSC = ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, maPhieu);
             try (ResultSet rs = statement.executeQuery()) {
                 if (!rs.next()) {
                     throw new SQLException("Phiếu " + maPhieu + " không tồn tại.");
+                }
+                if (rs.getBoolean("chiKiemTra") || rs.getBoolean("canBaoGia") && !rs.getBoolean("daChotBaoGia")) {
+                    throw new SQLException("Phiếu chỉ kiểm tra miễn phí hoặc chưa chốt báo giá không lập hóa đơn.");
                 }
                 if (TrangThaiPhieu.fromDb(rs.getString(1)) != TrangThaiPhieu.HOAN_THANH) {
                     throw new SQLException("Phiếu " + maPhieu + " chưa hoàn thành nên chưa lập được hóa đơn.");
@@ -252,6 +271,13 @@ public class HoaDon_Dao {
         }
         if (coHoaDonHieuLuc(connection, maPhieu)) {
             throw new SQLException("Phiếu " + maPhieu + " đã có hóa đơn còn hiệu lực.");
+        }
+    }
+
+    static void giuLuotKhuyenMai(Connection c, String maKM) throws SQLException {
+        if (!BaoGiaSuaChua_Dao.coDong(c, "SELECT 1 FROM KhuyenMai WITH (UPDLOCK, HOLDLOCK) WHERE maKM = ?", maKM)
+                || !khuyenMaiConHieuLuc(c, maKM)) {
+            throw new SQLException("Khuyến mãi " + maKM + " đã hết hạn, ngừng áp dụng hoặc hết lượt. Hãy lập lại báo giá.");
         }
     }
 
