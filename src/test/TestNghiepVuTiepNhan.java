@@ -520,6 +520,16 @@ public class TestNghiepVuTiepNhan {
             }
 
             var phieu = new gui.ChiTietPhieuSuaChua();
+            var thueBaoGia = phieu.getCboThueBaoGia();
+            var khuyenMaiBaoGia = phieu.getCboKhuyenMaiBaoGia();
+            thueBaoGia.addItem(new Thue("VAT08", "Thuế giá trị gia tăng 8%", 8));
+            khuyenMaiBaoGia.addItem(null);
+            var nhanKhuyenMai = khuyenMaiBaoGia.getRenderer().getListCellRendererComponent(
+                    new javax.swing.JList<KhuyenMai>(), null, -1, false, false);
+            dung("Ô thuế và khuyến mãi vẫn đủ rộng khi dữ liệu được nạp sau lúc tạo giao diện",
+                    thueBaoGia.getPreferredSize().width >= 200 && khuyenMaiBaoGia.getPreferredSize().width >= 200);
+            dung("Ô khuyến mãi hiển thị Không áp dụng khi chưa chọn chương trình",
+                    nhanKhuyenMai instanceof javax.swing.JLabel nhan && "Không áp dụng".equals(nhan.getText()));
             phieu.getTableModel().addRow(new Object[]{1, "Thay dầu", new NhanVien("NV0005"), TrangThaiTienDo.CHO_SUA, "150.000"});
             dung("Màn chi tiết chỉ cho sửa thợ, không sửa tiền công",
                     phieu.getTblChiTiet().isCellEditable(0, gui.ChiTietPhieuSuaChua.COT_THO)

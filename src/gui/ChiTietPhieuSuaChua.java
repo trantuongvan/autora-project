@@ -66,7 +66,7 @@ public class ChiTietPhieuSuaChua extends JPanel {
     private final JComboBox<KhuyenMai> cboKhuyenMaiBaoGia = new JComboBox<>();
     private final JTextField txtGhiChuXacNhan = new JTextField();
     private final JTable tblPhuTung = new JTable(UIComponents.modelKhongSua("Mã SKU", "Phụ tùng", "SL", "Đơn giá", "Thành tiền"));
-    private final JPanel pnlDieuChinhGia = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    private final JPanel pnlDieuChinhGia = UIComponents.trong(new GridLayout(1, 2, 12, 0));
     private final JPanel pnlGhiChuXacNhan = UIComponents.trong(new BorderLayout(8, 0));
     private final JPanel pnlPhuTung;
     private final JButton btnLuuPhanCong = UIComponents.nutPhu("Lưu phân công");
@@ -186,11 +186,14 @@ public class ChiTietPhieuSuaChua extends JPanel {
         UIComponents.datDoRong(tblPhuTung, 105, 340, 60, 105, 110);
         UIComponents.styleCombo(cboThueBaoGia);
         UIComponents.styleCombo(cboKhuyenMaiBaoGia);
+        cboThueBaoGia.setPreferredSize(new Dimension(220, cboThueBaoGia.getPreferredSize().height));
+        cboKhuyenMaiBaoGia.setPreferredSize(new Dimension(280, cboKhuyenMaiBaoGia.getPreferredSize().height));
+        DefaultListCellRenderer veKhuyenMai = new DefaultListCellRenderer();
+        cboKhuyenMaiBaoGia.setRenderer((ds, km, i, chon, focus) -> veKhuyenMai.getListCellRendererComponent(
+                ds, km == null ? "Không áp dụng" : km.getTenChuongTrinh(), i, chon, focus));
         UIComponents.styleInput(txtGhiChuXacNhan);
-        pnlDieuChinhGia.add(new JLabel("Thuế"));
-        pnlDieuChinhGia.add(cboThueBaoGia);
-        pnlDieuChinhGia.add(new JLabel("Khuyến mãi"));
-        pnlDieuChinhGia.add(cboKhuyenMaiBaoGia);
+        pnlDieuChinhGia.add(QLTiepNhanSuaChua.o("Thuế", false, cboThueBaoGia));
+        pnlDieuChinhGia.add(QLTiepNhanSuaChua.o("Khuyến mãi", false, cboKhuyenMaiBaoGia));
         pnlGhiChuXacNhan.add(new JLabel("Ghi chú xác nhận"), BorderLayout.WEST);
         pnlGhiChuXacNhan.add(txtGhiChuXacNhan, BorderLayout.CENTER);
         JPanel nut = UIComponents.trong(new FlowLayout(FlowLayout.RIGHT, 8, 0));
