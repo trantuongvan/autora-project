@@ -37,7 +37,6 @@ CREATE TABLE NhanVien (
     hoTen NVARCHAR(100) NOT NULL,
     soDienThoai VARCHAR(15) NOT NULL UNIQUE,
     diaChi NVARCHAR(255),
-    viTriLamViec NVARCHAR(50) NOT NULL, -- 'Chủ cửa hàng', 'Lễ tân', 'Kỹ thuật viên', 'Thủ kho'
     maCa VARCHAR(20) NULL,
     CONSTRAINT FK_NhanVien_CaLamViec FOREIGN KEY (maCa) REFERENCES CaLamViec(maCa)
 );
@@ -384,7 +383,6 @@ GO
 --      kể cả khi dữ liệu không đi qua ứng dụng.
 -- ==============================================================
 ALTER TABLE KhachHang ADD CONSTRAINT CK_KH_Loai CHECK (loaiKhachHang IN (N'Khách vãng lai', N'Thành viên', N'VIP'));
-ALTER TABLE NhanVien ADD CONSTRAINT CK_NV_ViTri CHECK (viTriLamViec IN (N'Chủ cửa hàng', N'Lễ tân', N'Kỹ thuật viên', N'Thủ kho'));
 ALTER TABLE TaiKhoan ADD CONSTRAINT CK_TK_VaiTro CHECK (vaiTro IN (N'Chủ cửa hàng', N'Lễ tân', N'Kỹ thuật viên', N'Thủ kho'));
 ALTER TABLE DichVu ADD CONSTRAINT CK_DV_So CHECK (tienCong >= 0 AND thoiGianChuan > 0);
 ALTER TABLE PhuTung ADD CONSTRAINT CK_PT_So CHECK (giaNhap >= 0 AND giaBanLe >= 0 AND soLuongTon >= 0 AND nguongCanhBao >= 0);
@@ -421,13 +419,13 @@ INSERT INTO CaLamViec (maCa, tenCa, gioBatDau, gioKetThuc) VALUES
 GO
 
 -- 5.1. Thêm Nhân viên
-INSERT INTO NhanVien (maNV, hoTen, soDienThoai, diaChi, viTriLamViec, maCa) VALUES
-('NV0001', N'Trần Thị Tường Vân', '0901234567', N'Gò Vấp, TP.HCM', N'Chủ cửa hàng', 'CA03'),
-('NV0002', N'Nguyễn Tuấn Vũ', '0912345678', N'Bình Thạnh, TP.HCM', N'Lễ tân', 'CA03'),
-('NV0003', N'Nguyễn Xuân Việt Anh', '0923456789', N'Quận 12, TP.HCM', N'Lễ tân', 'CA03'),
-('NV0004', N'Bùi Thái Vy', '0934567890', N'Thủ Đức, TP.HCM', N'Thủ kho', 'CA03'),
-('NV0005', N'Lê Văn Thợ Máy', '0945678901', N'Tân Bình, TP.HCM', N'Kỹ thuật viên', 'CA03'),
-('NV0006', N'Trần Văn Điện Lạnh', '0956789012', N'Phú Nhuận, TP.HCM', N'Kỹ thuật viên', 'CA02');
+INSERT INTO NhanVien (maNV, hoTen, soDienThoai, diaChi, maCa) VALUES
+('NV0001', N'Trần Thị Tường Vân', '0901234567', N'Gò Vấp, TP.HCM', 'CA03'),
+('NV0002', N'Nguyễn Tuấn Vũ', '0912345678', N'Bình Thạnh, TP.HCM', 'CA03'),
+('NV0003', N'Nguyễn Xuân Việt Anh', '0923456789', N'Quận 12, TP.HCM', 'CA03'),
+('NV0004', N'Bùi Thái Vy', '0934567890', N'Thủ Đức, TP.HCM', 'CA03'),
+('NV0005', N'Lê Văn Thợ Máy', '0945678901', N'Tân Bình, TP.HCM', 'CA03'),
+('NV0006', N'Trần Văn Điện Lạnh', '0956789012', N'Phú Nhuận, TP.HCM', 'CA02');
 GO
 
 -- 5.2. Thêm Tài khoản (mật khẩu băm PBKDF2 bằng util.MatKhauUtil; mật khẩu mẫu mặc định: 123456)

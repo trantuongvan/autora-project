@@ -32,7 +32,7 @@ public class QLNhanVien extends JPanel {
     private final JButton btnThemNhanVien = UIComponents.nutChinh("+  Thêm nhân viên", UIConstants.ROLE_MANAGER);
     private final JButton btnTaiDuLieu = UIComponents.nutTaiDuLieu();
     private final JTextField txtTimKiem;
-    private final JComboBox<Object> cboLocViTri = new JComboBox<>();
+    private final JComboBox<Object> cboLocVaiTro = new JComboBox<>();
     private final JTable tblDanhSach;
     private final DefaultTableModel tableModel;
     private final RoundedPanel theBang = UIComponents.card();
@@ -44,7 +44,6 @@ public class QLNhanVien extends JPanel {
     private final JTextField txtHoTen = new JTextField();
     private final JTextField txtSoDienThoai = new JTextField();
     private final JTextField txtDiaChi = new JTextField();
-    private final JComboBox<VaiTro> cboViTri = new JComboBox<>(VaiTro.values());
     private static final String KHONG_CA = "(Chưa xếp ca)";
     private final JComboBox<Object> cboCa = new JComboBox<>(new Object[] {KHONG_CA});
     private final JLabel lblLoiCa = UIComponents.errorLabel();
@@ -81,22 +80,22 @@ public class QLNhanVien extends JPanel {
 
         CotDoc noiDung = new CotDoc();
         noiDung.setBorder(new EmptyBorder(24, 28, 24, 28));
-        noiDung.them(UIComponents.tieuDeTrang("Quản lý nhân viên", "Quản lý hồ sơ nhân sự \u2022 Tài khoản được quản lý tại trang Tạo tài khoản & phân quyền.",
+        noiDung.them(UIComponents.tieuDeTrang("Quản lý nhân viên", "Quản lý hồ sơ nhân sự \u2022 Tài khoản được quản lý tại màn Tài khoản & Phân quyền.",
                 UIConstants.ROLE_MANAGER, btnThemNhanVien), 0);
 
         // --- Tìm kiếm + bộ lọc ---
         IconField timKiem = new IconField("Tìm mã nhân viên, họ tên hoặc SĐT", new LineIcon(Loai.SEARCH, UIConstants.TEXT_MUTED), true);
         timKiem.setPreferredSize(new Dimension(500, 40));
         txtTimKiem = timKiem.getTextField();
-        cboLocViTri.addItem("Tất cả vị trí");
-        for (VaiTro v : VaiTro.values()) cboLocViTri.addItem(v);
-        UIComponents.styleCombo(cboLocViTri);
-        cboLocViTri.setPreferredSize(new Dimension(170, 40));
+        cboLocVaiTro.addItem("Tất cả vai trò");
+        for (VaiTro v : VaiTro.values()) cboLocVaiTro.addItem(v);
+        UIComponents.styleCombo(cboLocVaiTro);
+        cboLocVaiTro.setPreferredSize(new Dimension(170, 40));
         JPanel hangTim = UIComponents.trong(new BorderLayout());
         JPanel trai = UIComponents.trong(new FlowLayout(FlowLayout.LEFT, 0, 0));
         trai.add(timKiem);
         JPanel phai = UIComponents.trong(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        phai.add(cboLocViTri);
+        phai.add(cboLocVaiTro);
         phai.add(btnTaiDuLieu);
         hangTim.add(trai, BorderLayout.WEST);
         hangTim.add(phai, BorderLayout.EAST);
@@ -104,7 +103,7 @@ public class QLNhanVien extends JPanel {
 
         // --- Bảng ---
         theBang.setLayout(new BorderLayout());
-        tableModel = UIComponents.modelKhongSua("Mã NV", "Họ tên", "SĐT", "Địa chỉ", "Vị trí", "Tài khoản liên kết", "Thao tác");
+        tableModel = UIComponents.modelKhongSua("Mã NV", "Họ tên", "SĐT", "Địa chỉ", "Vai trò tài khoản", "Tài khoản liên kết", "Thao tác");
         tblDanhSach = new JTable(tableModel);
         UIComponents.styleTable(tblDanhSach);
         tblDanhSach.getColumnModel().getColumn(0).setCellRenderer(new CellRenderer(UIConstants.FONT_FORM_LABEL.deriveFont(14f), null));
@@ -172,13 +171,11 @@ public class QLNhanVien extends JPanel {
         than.add(lblLoiSoDienThoai, UIComponents.gbc(2, 2, 1, 0, 4, 0));
 
         than.add(UIComponents.formLabel("Địa chỉ", false), UIComponents.gbc(0, 3, 2, 0.56, 14, 12));
-        than.add(UIComponents.formLabel("Vị trí", true), UIComponents.gbc(2, 3, 1, 0.44, 14, 0));
         than.add(txtDiaChi, UIComponents.gbc(0, 4, 2, 0.56, 6, 12));
-        than.add(cboViTri, UIComponents.gbc(2, 4, 1, 0.44, 6, 0));
 
-        than.add(UIComponents.formLabel("Ca làm việc", false), UIComponents.gbc(0, 5, 2, 0.56, 14, 12));
-        than.add(cboCa, UIComponents.gbc(0, 6, 2, 0.56, 6, 12));
-        than.add(lblLoiCa, UIComponents.gbc(0, 7, 2, 0, 4, 12));
+        than.add(UIComponents.formLabel("Ca làm việc", false), UIComponents.gbc(2, 3, 1, 0.44, 14, 0));
+        than.add(cboCa, UIComponents.gbc(2, 4, 1, 0.44, 6, 0));
+        than.add(lblLoiCa, UIComponents.gbc(2, 5, 1, 0, 4, 0));
 
         UIComponents.styleTable(tblKyNang);
         tblKyNang.setRowHeight(34);
@@ -190,12 +187,13 @@ public class QLNhanVien extends JPanel {
         pnlKyNang.add(UIComponents.formLabel("Kỹ năng (dịch vụ làm được)", false), BorderLayout.NORTH);
         pnlKyNang.add(cuonKyNang, BorderLayout.CENTER);
         pnlKyNang.add(lblLoiKyNang, BorderLayout.SOUTH);
-        than.add(pnlKyNang, UIComponents.gbc(0, 8, 3, 1, 14, 0));
+        pnlKyNang.setVisible(false);
+        than.add(pnlKyNang, UIComponents.gbc(0, 6, 3, 1, 14, 0));
 
         JPanel nut = UIComponents.trong(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         nut.add(btnHuy);
         nut.add(btnLuu);
-        than.add(nut, UIComponents.gbc(0, 9, 3, 1, 16, 0));
+        than.add(nut, UIComponents.gbc(0, 7, 3, 1, 16, 0));
         the.add(than, BorderLayout.CENTER);
         return the;
     }
@@ -250,7 +248,6 @@ public class QLNhanVien extends JPanel {
         UIComponents.styleInput(txtHoTen);
         UIComponents.styleInput(txtSoDienThoai);
         UIComponents.styleInput(txtDiaChi);
-        UIComponents.styleCombo(cboViTri);
         UIComponents.styleCombo(cboCa);
         fldMaNV.setEditable(false);
     }
@@ -300,12 +297,6 @@ public class QLNhanVien extends JPanel {
                 capNhat();
             }
         });
-        // Bảng kỹ năng chỉ có nghĩa với kỹ thuật viên.
-        cboViTri.addActionListener(e -> {
-            pnlKyNang.setVisible(cboViTri.getSelectedItem() == VaiTro.KY_THUAT_VIEN);
-            pnlKyNang.revalidate();
-        });
-        pnlKyNang.setVisible(cboViTri.getSelectedItem() == VaiTro.KY_THUAT_VIEN);
         btnDongXoa.addActionListener(e -> theXoa.setVisible(false));
         btnHuyXoa.addActionListener(e -> theXoa.setVisible(false));
         tblDanhSach.addMouseMotionListener(new MouseAdapter() {
@@ -332,7 +323,7 @@ public class QLNhanVien extends JPanel {
     // API cho Controller
     // ==========================================================
 
-    /** Mỗi dòng: {maNV, hoTen, sdt, diaChi, viTri, taiKhoanLienKet (hoặc "—"), ""}. */
+    /** Mỗi dòng: {maNV, hoTen, sdt, diaChi, vaiTroTaiKhoan, taiKhoanLienKet (hoặc "—"), ""}. */
     public void setDanhSach(List<Object[]> dong) {
         tableModel.setRowCount(0);
         for (Object[] r : dong) tableModel.addRow(r);
@@ -346,6 +337,18 @@ public class QLNhanVien extends JPanel {
     public void setCheDoSua(boolean sua) {
         lblTieuDeForm.setText(sua ? "Sửa nhân viên" : "Thêm nhân viên");
         btnLuu.setText(sua ? "Cập nhật" : "Lưu nhân viên");
+        if (!sua) {
+            hienBangKyNang(false);
+        }
+    }
+
+    public void hienBangKyNang(boolean hien) {
+        pnlKyNang.setVisible(hien);
+        revalidate();
+    }
+
+    public boolean dangHienBangKyNang() {
+        return pnlKyNang.isVisible();
     }
     public String getLblTieuDeFormText() { return lblTieuDeForm.getText(); }
 
@@ -353,7 +356,6 @@ public class QLNhanVien extends JPanel {
         txtHoTen.setText("");
         txtSoDienThoai.setText("");
         txtDiaChi.setText("");
-        cboViTri.setSelectedIndex(1);
         cboCa.setSelectedIndex(0);
         for (int i = 0; i < kyNangModel.getRowCount(); i++) {
             kyNangModel.setValueAt(false, i, 0);
@@ -394,7 +396,6 @@ public class QLNhanVien extends JPanel {
         txtHoTen.setText(nv.getHoTen());
         txtSoDienThoai.setText(nv.getSoDienThoai());
         txtDiaChi.setText(nv.getDiaChi());
-        cboViTri.setSelectedItem(nv.getViTriLamViec());
         cboCa.setSelectedItem(nv.getCaLamViec() == null ? KHONG_CA : nv.getCaLamViec());
     }
 
@@ -408,9 +409,9 @@ public class QLNhanVien extends JPanel {
         UIComponents.setError(txtSoDienThoai, msg != null);
     }
 
-    public void hienXacNhanXoa(String hoTenVaMa, String viTriVaTrangThai) {
+    public void hienXacNhanXoa(String hoTenVaMa, String vaiTro) {
         lblTenXoa.setText(hoTenVaMa);
-        lblMoTaXoa.setText(viTriVaTrangThai);
+        lblMoTaXoa.setText(vaiTro);
         theXoa.setVisible(true);
         theXoa.getParent().revalidate();
     }
@@ -423,14 +424,13 @@ public class QLNhanVien extends JPanel {
     public JButton getBtnThemNhanVien() { return btnThemNhanVien; }
     public JTextField getTxtTimKiem() { return txtTimKiem; }
     public JButton getBtnTaiDuLieu() { return btnTaiDuLieu; }
-    public JComboBox<Object> getCboLocViTri() { return cboLocViTri; }
+    public JComboBox<Object> getCboLocVaiTro() { return cboLocVaiTro; }
     public JTable getTblDanhSach() { return tblDanhSach; }
     public DefaultTableModel getTableModel() { return tableModel; }
     public JTextField getTxtMaNV() { return txtMaNV; }
     public JTextField getTxtHoTen() { return txtHoTen; }
     public JTextField getTxtSoDienThoai() { return txtSoDienThoai; }
     public JTextField getTxtDiaChi() { return txtDiaChi; }
-    public JComboBox<VaiTro> getCboViTri() { return cboViTri; }
     public JComboBox<Object> getCboCa() { return cboCa; }
     public JTable getTblKyNang() { return tblKyNang; }
     public DefaultTableModel getKyNangModel() { return kyNangModel; }

@@ -1,9 +1,7 @@
 package controller;
 
-import dao.NhatKy_Dao;
 import dao.TaiKhoan_Dao;
 import entity.NhanVien;
-import entity.NhatKyHoatDong;
 import util.PhienDangNhap;
 import entity.TaiKhoan;
 import entity.VaiTro;
@@ -11,14 +9,13 @@ import gui.QLTaiKhoan;
 import util.UIComponents;
 
 import javax.swing.*;
-import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,12 +23,9 @@ import java.util.List;
 public class QLTaiKhoanController {
     private static final String LOI_BAT_BUOC = "Vui lòng nhập đầy đủ các trường thông tin bắt buộc";
     private static final String KHONG_TU_KHOA = "Không thể khóa hoặc xóa tài khoản đang đăng nhập.";
-    private static final int SO_DONG_NHAT_KY = 8;
-    private static final DateTimeFormatter DINH_DANG_GIO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     private final QLTaiKhoan view;
     private final TaiKhoan_Dao dao = new TaiKhoan_Dao();
-    private final NhatKy_Dao nhatKyDao = new NhatKy_Dao();
     /** Cùng thứ tự với cboNhanVien ở chế độ tạo. */
     private List<NhanVien> dsNhanVien = new ArrayList<>();
     /** Cùng thứ tự với bảng tài khoản. */
@@ -39,7 +33,6 @@ public class QLTaiKhoanController {
     private TaiKhoan dangSua;
     private int phienBanDanhSach;
     private int phienBanNhanVien;
-    private boolean daTai;
 
     public QLTaiKhoanController(QLTaiKhoan view) {
         this.view = view;
@@ -48,14 +41,20 @@ public class QLTaiKhoanController {
         view.getCboLocTrangThai().setSelectedItem(entity.TaiKhoan.DANG_HOAT_DONG);
         UIComponents.boLocMacDinhKhiTim(view.getTxtTimKiem(),
                 () -> view.getCboLocTrangThai().setSelectedItem(QLTaiKhoan.TAT_CA_TRANG_THAI));
-        UIComponents.tuTaiLai(this::taiTatCa, view.getTxtTimKiem(), view.getCboLocVaiTro(), view.getCboLocTrangThai());
-        taiTatCa();
+        UIComponents.tuTaiLai(this::taiDanhSach, view.getTxtTimKiem(), view.getCboLocVaiTro(), view.getCboLocTrangThai());
+        taiDanhSach();
     }
 
     private void initController() {
-        view.getTxtTimKiem().addActionListener(e -> taiTatCa());
-        view.getBtnTaiDuLieu().addActionListener(e -> taiTatCa());
-        view.getCboNhanVien().addActionListener(e -> theoViTriNhanVien());
+        view.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                lamMoi();
+            }
+        });
+        view.getTxtTimKiem().addActionListener(e -> taiDanhSach());
+        view.getBtnTaiDuLieu().addActionListener(e -> lamMoi());
+        view.getCboNhanVien().addActionListener(e -> dienTenDangNhap());
         view.getBtnDong().addActionListener(e -> moFormTao());
         view.getBtnLuu().addActionListener(e -> luu());
         view.getTblDanhSach().addMouseListener(new MouseAdapter() {
@@ -64,12 +63,7 @@ public class QLTaiKhoanController {
                 xuLyClickBang(e);
             }
         });
-        util.UIComponents.ganPhim(view, KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "taiLai", () -> {
-            taiTatCa();
-            if (dangSua == null) {
-                taiNhanVien();
-            }
-        });
+        util.UIComponents.ganPhim(view, KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "taiLai", this::lamMoi);
         util.UIComponents.ganPhim(view, KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK), "tim",
                 () -> view.getTxtTimKiem().requestFocusInWindow());
     }
@@ -95,23 +89,15 @@ public class QLTaiKhoanController {
     // Tải dữ liệu
     // ==========================================================
 
-    private void taiTatCa() {
-        daTai = true;
-        UIComponents.goiYChuaTai(view.getTblDanhSach(), false);
-        UIComponents.goiYChuaTai(view.getTblNhatKy(), false);
+    private void lamMoi() {
         taiDanhSach();
-        taiNhatKy();
-    }
-
-    /** Sau khi dữ liệu đổi: chỉ làm mới khi đã tải. */
-    private void taiLai() {
-        if (daTai) {
-            taiDanhSach();
-            taiNhatKy();
+        if (dangSua == null) {
+            taiNhanVien();
         }
     }
 
     private void taiDanhSach() {
+        UIComponents.goiYChuaTai(view.getTblDanhSach(), false);
         String tuKhoa = view.getTxtTimKiem().getText();
         Object chonVaiTro = view.getCboLocVaiTro().getSelectedItem();
         VaiTro vaiTro = chonVaiTro instanceof VaiTro ? (VaiTro) chonVaiTro : null;
@@ -147,44 +133,9 @@ public class QLTaiKhoanController {
         }.execute();
     }
 
-    private void taiNhatKy() {
-        new SwingWorker<List<NhatKyHoatDong>, Void>() {
-            @Override
-            protected List<NhatKyHoatDong> doInBackground() throws Exception {
-                return nhatKyDao.search("");
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    List<Object[]> dong = new ArrayList<>();
-                    for (NhatKyHoatDong r : get()) {
-                        if (dong.size() == SO_DONG_NHAT_KY) {
-                            break;
-                        }
-                        dong.add(new Object[] {r.getTenDangNhap(), xuongDong(r.getThoiGian().format(DINH_DANG_GIO)),
-                            xuongDong(r.getHanhDong() + " " + r.getDoiTuong()),
-                            xuongDong(truocSau(r.getGiaTriCu(), r.getGiaTriMoi()))});
-                    }
-                    view.setNhatKy(dong);
-                } catch (Exception ex) {
-                    view.setNhatKy(new ArrayList<>());
-                    baoLoi("Không thể tải nhật ký hoạt động.", ex);
-                }
-            }
-        }.execute();
-    }
-
     /** Bọc HTML để ô bảng tự xuống dòng; thoát ký tự vì nội dung là dữ liệu người dùng nhập. */
     private static String xuongDong(String s) {
         return "<html>" + s.replace("&", "&amp;").replace("<", "&lt;") + "</html>";
-    }
-
-    private static String truocSau(String cu, String moi) {
-        if (cu == null && moi == null) {
-            return "—";
-        }
-        return (cu == null ? "—" : cu) + " → " + (moi == null ? "—" : moi);
     }
 
     private void taiNhanVien() {
@@ -210,19 +161,18 @@ public class QLTaiKhoanController {
                 JComboBox<String> cbo = view.getCboNhanVien();
                 cbo.removeAllItems();
                 for (NhanVien nv : dsNhanVien) {
-                    cbo.addItem(nv.getMaNV() + " — " + nv.getHoTen() + " — " + nv.getViTriLamViec());
+                    cbo.addItem(nv.getMaNV() + " — " + nv.getHoTen());
                 }
-                theoViTriNhanVien();
+                dienTenDangNhap();
             }
         }.execute();
     }
 
-    private void theoViTriNhanVien() {
+    private void dienTenDangNhap() {
         int chon = view.getCboNhanVien().getSelectedIndex();
-        if (dangSua == null && chon >= 0 && chon < dsNhanVien.size()) {
-            NhanVien nv = dsNhanVien.get(chon);
-            view.getCboVaiTro().setSelectedItem(nv.getViTriLamViec());
-            view.getTxtTenDangNhap().setText(nv.getMaNV());
+        if (dangSua == null) {
+            String maNV = chon >= 0 && chon < dsNhanVien.size() ? dsNhanVien.get(chon).getMaNV() : "";
+            view.getTxtTenDangNhap().setText(maNV);
         }
     }
 
@@ -239,6 +189,7 @@ public class QLTaiKhoanController {
         view.getCboNhanVien().removeAllItems();
         view.getTxtTenDangNhap().setText("");
         view.getPwdMatKhau().setText("");
+        view.getCboVaiTro().setSelectedIndex(-1);
         view.getCboTrangThai().setSelectedItem(TaiKhoan.DANG_HOAT_DONG);
         taiNhanVien();
     }
@@ -281,7 +232,7 @@ public class QLTaiKhoanController {
         }
         JOptionPane.showMessageDialog(view, "Thành công", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
         moFormTao();
-        taiLai();
+        taiDanhSach();
     }
 
     /** Trả về false khi dữ liệu nhập sai và đã được đánh dấu trên form. */
@@ -290,6 +241,10 @@ public class QLTaiKhoanController {
         boolean thieu = false;
         if (chonNhanVien < 0 || chonNhanVien >= dsNhanVien.size()) {
             danhDauLoi(view.getCboNhanVien(), view.getLblLoiNhanVien(), "Không còn nhân viên nào chưa có tài khoản");
+            thieu = true;
+        }
+        if (vaiTro == null) {
+            danhDauLoi(view.getCboVaiTro(), view.getLblLoiChung(), "Vui lòng chọn vai trò cho tài khoản.");
             thieu = true;
         }
         if (matKhau.isEmpty()) {
@@ -324,7 +279,7 @@ public class QLTaiKhoanController {
         if (!dao.capNhat(dangSua.getTenDangNhap(), vaiTro, matKhau.isEmpty() ? null : matKhau, hoatDong, nguoiThucHien())) {
             JOptionPane.showMessageDialog(view, "Tài khoản này không còn tồn tại.", "Không thể lưu", JOptionPane.WARNING_MESSAGE);
             moFormTao();
-            taiLai();
+            taiDanhSach();
             return false;
         }
         return true;
@@ -398,7 +353,7 @@ public class QLTaiKhoanController {
             baoLoi("Không thể thực hiện: " + ten + ".", ex);
         }
         moFormTao();
-        taiLai();
+        taiDanhSach();
     }
 
     private boolean xacNhan(String cauHoi) {

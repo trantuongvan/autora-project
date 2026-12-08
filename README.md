@@ -124,6 +124,8 @@ Hệ thống được thiết kế phục vụ người dùng nội bộ của g
 
 ## 📅 6. Trạng thái dự án & Lưu ý
 
+- Khi nâng cấp CSDL GaraAUTORA hiện có, chạy [ThongNhatVaiTroTaiKhoan.sql](database/ThongNhatVaiTroTaiKhoan.sql) bằng tài khoản quản trị SQL Server trước khi chạy bản ứng dụng mới. Script giữ quyền đăng nhập hiện hành và bỏ cột vị trí trùng trong hồ sơ nhân viên. CSDL tạo mới đã có cấu trúc này.
+
 - **Trạng thái hiện tại:** Đã hoàn thiện tài liệu đặc tả yêu cầu, khảo sát nghiệp vụ, phân tích Use Case, thiết kế giao diện (UI Mockup) và thiết kế CSDL (EER / Class Diagram).
 - **Lưu ý:** Bản README này là phần mô tả sơ bộ nghiệp vụ đề tài. Khi hoàn thành toàn bộ source code của dự án, README sẽ được bổ sung chi tiết về:
   - Sơ đồ kiến trúc hạ tầng hệ thống.

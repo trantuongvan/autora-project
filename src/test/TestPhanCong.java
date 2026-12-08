@@ -450,7 +450,7 @@ public class TestPhanCong {
         CaLamViec chieu = ca(dao, "CA02");
 
         String ma = dao.nextId();
-        NhanVien nv = new NhanVien(ma, "Kỹ thuật viên thử", "0987000001", "Quận 1", VaiTro.KY_THUAT_VIEN);
+        NhanVien nv = new NhanVien(ma, "Kỹ thuật viên thử", "0987000001", "Quận 1");
         nv.setCaLamViec(sang);
         nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0001")), new KyNang(nv, new DichVu("DV0002"))));
         dung("Thêm nhân viên kèm ca và kỹ năng", dao.insert(nv, "NV0001"));
@@ -459,6 +459,26 @@ public class TestPhanCong {
                 && "Ca sáng (08:00 - 12:00)".equals(doc.getCaLamViec().toString()));
         List<KyNang> kn = dao.findKyNang(ma);
         dung("Đọc lại kỹ năng", kn.size() == 2);
+        NhanVien hoSo = dao.findById(ma);
+        hoSo.setDiaChi("Địa chỉ mới");
+        dung("Lưu hồ sơ khi ẩn bảng kỹ năng giữ nguyên kỹ năng đã có",
+                dao.update(hoSo, "NV0001", false) && dao.findKyNang(ma).size() == 2);
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            gui.QLNhanVien view = new gui.QLNhanVien();
+            new controller.QLNhanVienController(view, "NV0001");
+            dung("Form thêm nhân viên ẩn bảng kỹ năng", !view.dangHienBangKyNang());
+            view.setDanhSach(Arrays.asList(new Object[]{ma}, new Object[]{"NV0002"}, new Object[]{"NV0005"}));
+            view.getTblDanhSach().setRowSelectionInterval(0, 0);
+            dung("Hồ sơ chưa có tài khoản ẩn bảng kỹ năng", !view.dangHienBangKyNang());
+            view.getTblDanhSach().setRowSelectionInterval(1, 1);
+            dung("Hồ sơ lễ tân ẩn bảng kỹ năng", !view.dangHienBangKyNang());
+            view.getTblDanhSach().setRowSelectionInterval(2, 2);
+            dung("Hồ sơ kỹ thuật viên hiển thị và tải kỹ năng", view.dangHienBangKyNang()
+                    && view.getTblKyNang().isEnabled() && view.getKyNangModel().getRowCount() > 0);
+            view.getBtnThemNhanVien().doClick();
+            dung("Quay về form thêm nhân viên ẩn bảng kỹ năng", !view.dangHienBangKyNang());
+        });
 
         nv.setCaLamViec(chieu);
         nv.setDanhSachKyNang(Arrays.asList(new KyNang(nv, new DichVu("DV0003"))));

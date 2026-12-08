@@ -4,6 +4,7 @@ import connection.ConnectDB;
 import controller.GiaoDienChinhController;
 import dao.DangNhap_Dao;
 import dao.KhachHang_Dao;
+import dao.NhanVien_Dao;
 import dao.NhatKy_Dao;
 import dao.TaiKhoan_Dao;
 import dao.Xe_Dao;
@@ -156,11 +157,15 @@ public class TestKhachHangTaiKhoan {
     }
 
     private static void taiKhoan() throws Exception {
-        chay("INSERT INTO NhanVien (maNV, hoTen, soDienThoai, viTriLamViec) VALUES "
-                + "('NVT1', N'Nhân viên một', '0900000001', N'Thủ kho'), ('NVT2', N'Nhân viên hai', '0900000002', N'Lễ tân'), "
-                + "('NVT3', N'Nhân viên ba', '0900000003', N'Lễ tân')");
+        chay("INSERT INTO NhanVien (maNV, hoTen, soDienThoai) VALUES "
+                + "('NVT1', N'Nhân viên một', '0900000001'), ('NVT2', N'Nhân viên hai', '0900000002'), "
+                + "('NVT3', N'Nhân viên ba', '0900000003')");
         List<NhanVien> chuaCo = tkDao.nhanVienChuaCoTaiKhoan();
         dung("Nhân viên chưa có tài khoản", chuaCo.size() == 3 && "NVT1".equals(chuaCo.get(0).getMaNV()));
+
+
+        NhanVien_Dao nvDao = new NhanVien_Dao();
+        dung("Hồ sơ nhân viên chưa có tài khoản thì chưa có vai trò", nvDao.findById("NVT1").getTaiKhoan() == null);
 
         TaiKhoan tk = new TaiKhoan("NVT1", LE_TAN, true, new NhanVien("NVT1"));
         tkDao.insert(tk, MAT_KHAU, "admin");
@@ -211,12 +216,20 @@ public class TestKhachHangTaiKhoan {
                 && bamTruoc.equals(giaTriMatKhau("NVT1")));
         dung("Vai trò đã đổi", dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI).getVaiTro() == VaiTro.THU_KHO);
 
+        dung("Danh sách nhân viên lọc theo vai trò tài khoản vừa đổi",
+                nvDao.search("NVT1", LE_TAN).isEmpty() && nvDao.search("NVT1", VaiTro.THU_KHO).size() == 1);
+        NhanVien nv = nvDao.findById("NVT1");
+        nv.setDiaChi("Địa chỉ mới");
+        dung("Sửa hồ sơ nhân viên giữ nguyên quyền đăng nhập",
+                nvDao.update(nv, "admin") && dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI).getVaiTro() == VaiTro.THU_KHO);
+
         dung("Khóa", tkDao.datTrangThai("NVT1", false, "admin"));
         dung("Tài khoản khóa không đăng nhập được", dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI) == null);
         dung("Mở khóa", tkDao.datTrangThai("NVT1", true, "admin"));
         dung("Mở khóa xong đăng nhập được", dangNhapDao.xacThuc("NVT1", MAT_KHAU_MOI) != null);
         dung("Sửa tài khoản không tồn tại", !tkDao.doiVaiTro("khong.co", LE_TAN, "admin"));
         dung("Xóa tài khoản", tkDao.delete("NVT1", "admin") && !tkDao.exists("NVT1"));
+        dung("Xóa tài khoản trả hồ sơ về trạng thái chưa có vai trò", nvDao.findById("NVT1").getTaiKhoan() == null);
         dung("Xóa tài khoản không tồn tại", !tkDao.delete("NVT1", "admin"));
     }
 

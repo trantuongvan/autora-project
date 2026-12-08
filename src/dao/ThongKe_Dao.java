@@ -9,7 +9,6 @@ import entity.NhanVien;
 import entity.NhapXuatNgay;
 import entity.PhuTung;
 import entity.ThongKePhuTung;
-import entity.VaiTro;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -140,22 +139,24 @@ public class ThongKe_Dao {
 
     private static List<NangSuatKTV> docNangSuatKTV(Connection c, Timestamp tu, Timestamp den) throws SQLException {
         // p chỉ khác NULL khi phiếu nằm trong kỳ: mọi phép đếm phải kiểm tra, nếu không sẽ cộng cả lịch sử.
+        // Giữ kết quả trong kỳ của người từng sửa xe dù tài khoản đã đổi vai trò hoặc bị xóa.
         String sql = "SELECT nv.maNV, nv.hoTen, nv.soDienThoai, nv.diaChi, "
                 + "COUNT(DISTINCT p.maPhieuTNSC) AS soXe, "
                 + "COALESCE(SUM(CASE WHEN ct.trangThaiTienDo = N'Hoàn thành' AND p.maPhieuTNSC IS NOT NULL THEN 1 ELSE 0 END), 0) AS hmXong, "
                 + "COALESCE(SUM(CASE WHEN ct.trangThaiTienDo <> N'Hoàn thành' AND p.maPhieuTNSC IS NOT NULL THEN 1 ELSE 0 END), 0) AS hmDangLam, "
                 + "COALESCE(SUM(CASE WHEN ct.trangThaiTienDo = N'Hoàn thành' AND p.maPhieuTNSC IS NOT NULL THEN ct.tienCongThucTe ELSE 0 END), 0) AS tienCong "
                 + "FROM NhanVien nv "
+                + "LEFT JOIN TaiKhoan tk ON tk.maNV = nv.maNV "
                 + "LEFT JOIN ChiTietSuaChua_DichVu ct ON ct.maNV_KyThuat = nv.maNV "
                 + "LEFT JOIN PhieuTiepNhanVaSuaChua p ON p.maPhieuTNSC = ct.maPhieuTNSC AND " + PHIEU_TRONG_KY
-                + "WHERE nv.viTriLamViec = N'Kỹ thuật viên' "
+                + "WHERE tk.vaiTro = N'Kỹ thuật viên' OR p.maPhieuTNSC IS NOT NULL "
                 + "GROUP BY nv.maNV, nv.hoTen, nv.soDienThoai, nv.diaChi "
                 + "ORDER BY hmXong DESC, tienCong DESC";
         List<NangSuatKTV> ds = new ArrayList<>();
         try (PreparedStatement ps = chuanBi(c, sql, tu, den, 1); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 NhanVien nv = new NhanVien(rs.getString("maNV"), rs.getString("hoTen"), rs.getString("soDienThoai"),
-                        rs.getString("diaChi"), VaiTro.KY_THUAT_VIEN);
+                        rs.getString("diaChi"));
                 ds.add(new NangSuatKTV(nv, rs.getInt("soXe"), rs.getInt("hmXong"), rs.getInt("hmDangLam"), rs.getDouble("tienCong")));
             }
         }

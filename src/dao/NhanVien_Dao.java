@@ -20,11 +20,11 @@ public class NhanVien_Dao {
 
     /** Điều kiện ghi một phân công mới (bí danh moi); luôn cho phép bỏ phân công. */
     static final String KTV_MOI_HOP_LE = "moi.maNV IS NULL OR EXISTS (SELECT 1 FROM TaiKhoan t "
-            + "JOIN NhanVien n ON n.maNV = t.maNV WHERE t.maNV = moi.maNV AND t.trangThai = 1 "
-            + "AND t.vaiTro = N'Kỹ thuật viên' AND n.viTriLamViec = t.vaiTro)";
+            + "WHERE t.maNV = moi.maNV AND t.trangThai = 1 "
+            + "AND t.vaiTro = N'Kỹ thuật viên')";
 
     private static final String SELECT_COLUMNS =
-            "SELECT n.maNV, n.hoTen, n.soDienThoai, n.diaChi, n.viTriLamViec, t.tenDangNhap, "
+            "SELECT n.maNV, n.hoTen, n.soDienThoai, n.diaChi, t.tenDangNhap, t.vaiTro, t.trangThai, "
             + "ca.maCa, ca.tenCa, ca.gioBatDau, ca.gioKetThuc ";
     private static final String FROM =
             "FROM NhanVien n LEFT JOIN TaiKhoan t ON t.maNV = n.maNV "
@@ -34,12 +34,12 @@ public class NhanVien_Dao {
         return search("", null);
     }
 
-    public List<NhanVien> search(String keyword, VaiTro viTri) throws SQLException {
+    public List<NhanVien> search(String keyword, VaiTro vaiTro) throws SQLException {
         String searchText = keyword == null ? "" : keyword.trim();
-        String position = viTri == null ? "" : viTri.getText();
+        String role = vaiTro == null ? "" : vaiTro.getText();
         String sql = SELECT_COLUMNS + FROM
                 + "WHERE (? = '' OR n.maNV LIKE ? OR n.hoTen LIKE ? OR n.soDienThoai LIKE ?) "
-                + "AND (? = '' OR n.viTriLamViec = ?) ORDER BY n.maNV";
+                + "AND (? = '' OR t.vaiTro = ?) ORDER BY n.maNV";
         List<NhanVien> employees = new ArrayList<>();
 
         try (Connection connection = ConnectDB.getConnection();
@@ -48,8 +48,8 @@ public class NhanVien_Dao {
             statement.setString(2, "%" + searchText + "%");
             statement.setString(3, "%" + searchText + "%");
             statement.setString(4, "%" + searchText + "%");
-            statement.setString(5, position);
-            statement.setString(6, position);
+            statement.setString(5, role);
+            statement.setString(6, role);
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     employees.add(mapNhanVien(result));
@@ -59,14 +59,14 @@ public class NhanVien_Dao {
         return employees;
     }
 
-    /** Nhân viên giao việc được: đúng vị trí và có tài khoản đang hoạt động cùng vai trò đó. */
-    public List<NhanVien> findDangHoatDong(VaiTro viTri) throws SQLException {
-        String sql = SELECT_COLUMNS + FROM + "WHERE n.viTriLamViec = ? AND t.trangThai = 1 AND t.vaiTro = n.viTriLamViec "
+    /** Nhân viên có tài khoản đang hoạt động với vai trò được yêu cầu. */
+    public List<NhanVien> findDangHoatDong(VaiTro vaiTro) throws SQLException {
+        String sql = SELECT_COLUMNS + FROM + "WHERE t.vaiTro = ? AND t.trangThai = 1 "
                 + "ORDER BY n.hoTen";
         List<NhanVien> employees = new ArrayList<>();
         try (Connection connection = ConnectDB.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, viTri.getText());
+            statement.setString(1, vaiTro.getText());
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     employees.add(mapNhanVien(result));
@@ -149,8 +149,8 @@ public class NhanVien_Dao {
     }
 
     public boolean insert(NhanVien employee, String tenDangNhap) throws SQLException {
-        String sql = "INSERT INTO NhanVien(maNV, hoTen, soDienThoai, diaChi, viTriLamViec, maCa) "
-                + "VALUES(?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO NhanVien(maNV, hoTen, soDienThoai, diaChi, maCa) "
+                + "VALUES(?, ?, ?, ?, ?)";
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -158,8 +158,7 @@ public class NhanVien_Dao {
                 statement.setString(2, employee.getHoTen());
                 statement.setString(3, employee.getSoDienThoai());
                 statement.setString(4, employee.getDiaChi());
-                statement.setString(5, employee.getViTriLamViec().getText());
-                statement.setString(6, maCa(employee));
+                statement.setString(5, maCa(employee));
                 if (statement.executeUpdate() != 1) {
                     connection.rollback();
                     return false;
@@ -181,15 +180,18 @@ public class NhanVien_Dao {
     }
 
     public boolean update(NhanVien employee, String tenDangNhap) throws SQLException {
-        String sqlCu = "SELECT hoTen, soDienThoai, diaChi, viTriLamViec "
+        return update(employee, tenDangNhap, true);
+    }
+
+    public boolean update(NhanVien employee, String tenDangNhap, boolean capNhatKyNang) throws SQLException {
+        String sqlCu = "SELECT hoTen, soDienThoai, diaChi "
                 + "FROM NhanVien WHERE maNV = ?";
         String sql = "UPDATE NhanVien SET hoTen = ?, soDienThoai = ?, diaChi = ?, "
-                + "viTriLamViec = ?, maCa = ? WHERE maNV = ?";
+                + "maCa = ? WHERE maNV = ?";
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
             try {
                 String oldValue;
-                String viTriCu;
                 try (PreparedStatement statement = connection.prepareStatement(sqlCu)) {
                     statement.setString(1, employee.getMaNV());
                     try (ResultSet result = statement.executeQuery()) {
@@ -197,28 +199,26 @@ public class NhanVien_Dao {
                             connection.rollback();
                             return false;
                         }
-                        viTriCu = result.getString("viTriLamViec");
                         oldValue = giaTri(
                                 result.getString("hoTen"),
                                 result.getString("soDienThoai"),
-                                result.getString("diaChi"),
-                                result.getString("viTriLamViec"));
+                                result.getString("diaChi"));
                     }
                 }
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     statement.setString(1, employee.getHoTen());
                     statement.setString(2, employee.getSoDienThoai());
                     statement.setString(3, employee.getDiaChi());
-                    statement.setString(4, employee.getViTriLamViec().getText());
-                    statement.setString(5, maCa(employee));
-                    statement.setString(6, employee.getMaNV());
+                    statement.setString(4, maCa(employee));
+                    statement.setString(5, employee.getMaNV());
                     if (statement.executeUpdate() != 1) {
                         connection.rollback();
                         return false;
                     }
                 }
-                luuKyNang(connection, employee);
-                doiVaiTroTaiKhoan(connection, employee, viTriCu);
+                if (capNhatKyNang) {
+                    luuKyNang(connection, employee);
+                }
                 new NhatKy_Dao().ghi(connection, tenDangNhap, "Cập nhật nhân viên",
                         employee.getMaNV(), oldValue, giaTri(employee));
                 connection.commit();
@@ -227,34 +227,6 @@ public class NhanVien_Dao {
                 connection.rollback();
                 throw ex;
             }
-        }
-    }
-
-    /** Tài khoản theo vị trí mới của nhân viên; chặn khi đó là tài khoản chủ cửa hàng còn hoạt động cuối cùng. */
-    private static void doiVaiTroTaiKhoan(Connection connection, NhanVien employee, String viTriCu) throws SQLException {
-        String viTriMoi = employee.getViTriLamViec().getText();
-        if (viTriMoi.equals(viTriCu)) {
-            return;
-        }
-        if (VaiTro.CHU_CUA_HANG.getText().equals(viTriCu)) {
-            String sqlChuKhac = "SELECT "
-                    + "(SELECT COUNT(*) FROM TaiKhoan WHERE maNV = ? AND vaiTro = N'Chủ cửa hàng' AND trangThai = 1), "
-                    + "(SELECT COUNT(*) FROM TaiKhoan WHERE maNV <> ? AND vaiTro = N'Chủ cửa hàng' AND trangThai = 1)";
-            try (PreparedStatement p = connection.prepareStatement(sqlChuKhac)) {
-                p.setString(1, employee.getMaNV());
-                p.setString(2, employee.getMaNV());
-                try (ResultSet r = p.executeQuery()) {
-                    r.next();
-                    if (r.getInt(1) > 0 && r.getInt(2) == 0) {
-                        throw new IllegalArgumentException("Không thể đổi vị trí của chủ cửa hàng cuối cùng còn tài khoản hoạt động.");
-                    }
-                }
-            }
-        }
-        try (PreparedStatement p = connection.prepareStatement("UPDATE TaiKhoan SET vaiTro = ? WHERE maNV = ?")) {
-            p.setString(1, viTriMoi);
-            p.setString(2, employee.getMaNV());
-            p.executeUpdate();
         }
     }
 
@@ -279,17 +251,17 @@ public class NhanVien_Dao {
 
     private String giaTri(NhanVien employee) {
         return giaTri(employee.getHoTen(), employee.getSoDienThoai(),
-                employee.getDiaChi(), employee.getViTriLamViec().getText());
+                employee.getDiaChi());
     }
 
-    private String giaTri(String hoTen, String soDienThoai, String diaChi, String viTri) {
+    private String giaTri(String hoTen, String soDienThoai, String diaChi) {
         return "Họ tên=" + hoTen + "; SĐT=" + soDienThoai + "; Địa chỉ="
-                + (diaChi == null ? "" : diaChi) + "; Vị trí=" + viTri;
+                + (diaChi == null ? "" : diaChi);
     }
 
     /** Tài khoản của nhân viên bị xóa theo; ném IllegalStateException nếu đó là Chủ cửa hàng đang hoạt động cuối cùng. */
     public boolean delete(String id, String tenDangNhap) throws SQLException {
-        String sqlCu = "SELECT hoTen, soDienThoai, diaChi, viTriLamViec "
+        String sqlCu = "SELECT hoTen, soDienThoai, diaChi "
                 + "FROM NhanVien WHERE maNV = ?";
         try (Connection connection = ConnectDB.getConnection()) {
             connection.setAutoCommit(false);
@@ -304,7 +276,7 @@ public class NhanVien_Dao {
                             return false;
                         }
                         oldValue = giaTri(result.getString("hoTen"), result.getString("soDienThoai"),
-                                result.getString("diaChi"), result.getString("viTriLamViec"));
+                                result.getString("diaChi"));
                     }
                 }
                 try (PreparedStatement statement = connection.prepareStatement("DELETE FROM NhanVien WHERE maNV = ?")) {
@@ -324,8 +296,7 @@ public class NhanVien_Dao {
     /** Các cột nhân viên của bảng có bí danh {@code bd}, đặt tên có tiền tố để một câu SQL đọc được nhiều nhân viên. */
     static String cotNhanVien(String bd, String tienTo) {
         return bd + ".maNV AS " + tienTo + "maNV, " + bd + ".hoTen AS " + tienTo + "hoTen, "
-                + bd + ".soDienThoai AS " + tienTo + "soDienThoai, " + bd + ".diaChi AS " + tienTo + "diaChi, "
-                + bd + ".viTriLamViec AS " + tienTo + "viTriLamViec";
+                + bd + ".soDienThoai AS " + tienTo + "soDienThoai, " + bd + ".diaChi AS " + tienTo + "diaChi";
     }
 
     /** Trả về null khi dòng không có nhân viên (LEFT JOIN không khớp). */
@@ -335,7 +306,7 @@ public class NhanVien_Dao {
             return null;
         }
         return new NhanVien(ma, rs.getString(tienTo + "hoTen"), rs.getString(tienTo + "soDienThoai"),
-                rs.getString(tienTo + "diaChi"), VaiTro.fromDb(rs.getString(tienTo + "viTriLamViec")));
+                rs.getString(tienTo + "diaChi"));
     }
 
     /** Trả về null khi dòng không có ca (LEFT JOIN không khớp). */
@@ -352,13 +323,12 @@ public class NhanVien_Dao {
                 result.getString("maNV"),
                 result.getString("hoTen"),
                 result.getString("soDienThoai"),
-                result.getString("diaChi"),
-                VaiTro.fromDb(result.getString("viTriLamViec")));
+                result.getString("diaChi"));
         employee.setCaLamViec(docCa(result));
         String tenDangNhap = result.getString("tenDangNhap");
         if (tenDangNhap != null) {
-            TaiKhoan taiKhoan = new TaiKhoan(tenDangNhap);
-            taiKhoan.setNhanVien(employee);
+            TaiKhoan taiKhoan = new TaiKhoan(tenDangNhap, VaiTro.fromDb(result.getString("vaiTro")),
+                    result.getBoolean("trangThai"), employee);
             employee.setTaiKhoan(taiKhoan);
         }
         return employee;

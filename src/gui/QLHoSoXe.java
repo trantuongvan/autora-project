@@ -125,7 +125,8 @@ public class QLHoSoXe extends JPanel {
         GridBagConstraints gt = new GridBagConstraints();
         gt.gridx = 0;
         gt.weightx = 0.58;
-        gt.fill = GridBagConstraints.BOTH;
+        gt.fill = GridBagConstraints.HORIZONTAL;
+        gt.anchor = GridBagConstraints.NORTH;
         gt.insets = new Insets(0, 0, 0, 8);
         hangDuoi.add(taoTheForm(), gt);
         GridBagConstraints gp = new GridBagConstraints();

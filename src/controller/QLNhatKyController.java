@@ -7,6 +7,8 @@ import util.ChonNgay;
 import util.UIComponents;
 
 import javax.swing.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.time.LocalDate;
@@ -33,6 +35,12 @@ public class QLNhatKyController {
     }
 
     private void initController() {
+        view.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                taiDuLieu();
+            }
+        });
         view.getBtnTaiDuLieu().addActionListener(e -> taiDuLieu());
         view.getBtnSaoLuu().addActionListener(e -> saoLuu());
         view.getTxtTimKiem().addActionListener(e -> taiDuLieu());
