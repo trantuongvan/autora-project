@@ -62,7 +62,7 @@ public class QLNhatKyController {
             taiDuLieu();
         } catch (java.sql.SQLException ex) {
             JOptionPane.showMessageDialog(view, "Không sao lưu được.\n" + ex.getMessage()
-                    + "\n\nTài khoản CSDL của ứng dụng cần quyền db_backupoperator: chạy lại database/TaoLoginUngDung.sql.",
+                    + "\n\nNếu dùng tài khoản CSDL riêng, hãy kiểm tra quyền sao lưu (db_backupoperator).",
                     "Lỗi sao lưu", JOptionPane.ERROR_MESSAGE);
         }
     }

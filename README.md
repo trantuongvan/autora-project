@@ -141,8 +141,8 @@ Hệ thống được thiết kế phục vụ người dùng nội bộ của g
 ## ⚙️ Cấu hình kết nối CSDL
 
 1. Chạy `database/GaraAUTORA_Database.sql` để tạo CSDL và dữ liệu mẫu, gồm dịch vụ Kiểm tra tổng quát (`DV0000`). **Chạy lại script sẽ xóa toàn bộ CSDL `GaraAUTORA` và dữ liệu hiện có trước khi tạo lại.**
-2. Đổi mật khẩu trong `database/TaoLoginUngDung.sql` rồi chạy script này bằng tài khoản quản trị (chỉ cần một lần trên mỗi máy chủ). Ứng dụng dùng tài khoản `autora_app` chỉ có quyền đọc và ghi dữ liệu, không dùng `sa`.
-3. Sao chép `database.properties.example` thành `database.properties` ở thư mục gốc dự án và điền cùng mật khẩu đó. Tệp này không đưa lên git.
+2. Cấu hình mặc định trong `src/connection/ConnectDB.java` dùng tài khoản `sa` để kết nối `GaraAUTORA` tại `localhost:1433`. Nếu máy chạy dùng cấu hình khác, sửa `URL`, `USER` và `PASSWORD` trong lớp này rồi build lại JAR.
+3. Nếu muốn dùng tài khoản `autora_app`, chạy `database/TaoLoginUngDung.sql` với mật khẩu đã chọn bằng tài khoản quản trị, rồi điền tài khoản đó trong `ConnectDB.java`.
 
 Với CSDL `GaraAUTORA` đã có dữ liệu, chạy [CapNhatBaoGiaSuaChua.sql](database/CapNhatBaoGiaSuaChua.sql) bằng tài khoản quản trị ngay trong CSDL ứng dụng. Phiếu chưa sửa và chưa có yêu cầu xuất kho đang xử lý sẽ chuyển sang luồng báo giá. Phiếu đang sửa hoặc đã phát sinh giao dịch tiếp tục theo luồng cũ.
 
