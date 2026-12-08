@@ -134,9 +134,9 @@ public class BaoGiaSuaChua_Dao {
         }
     }
 
-    public void luuPhuTungDuKien(String maPhieu, String maSKU, int soLuong, String maKtv, String tenDangNhap)
+    public void luuPhuTungDuKien(String maPhieu, String maSKU, int soLuong, String maNV, String tenDangNhap)
             throws SQLException {
-        luuPhuTungDuKien(maPhieu, maSKU, soLuong, maKtv, tenDangNhap, null, null);
+        luuPhuTungDuKien(maPhieu, maSKU, soLuong, maNV, tenDangNhap, null, null);
     }
 
     /** Bỏ từ đúng bản đang xem. Phiên bản null là bản nháp chưa trình khách. */
@@ -145,7 +145,7 @@ public class BaoGiaSuaChua_Dao {
         luuPhuTungDuKien(maPhieu, maSKU, 0, null, tenDangNhap, maNV, phienBan);
     }
 
-    private void luuPhuTungDuKien(String maPhieu, String maSKU, int soLuong, String maKtv, String tenDangNhap,
+    private void luuPhuTungDuKien(String maPhieu, String maSKU, int soLuong, String maNV, String tenDangNhap,
             String nguoiBo, Integer phienBan) throws SQLException {
         try (Connection c = ConnectDB.getConnection()) {
             c.setAutoCommit(false);
@@ -158,15 +158,15 @@ public class BaoGiaSuaChua_Dao {
                     if (!java.util.Objects.equals(banCho, phienBan)) {
                         throw new IllegalArgumentException("Bản báo giá đã thay đổi. Hãy mở lại báo giá hiện tại.");
                     }
-                } else if (maKtv == null || !coDong(c, "SELECT 1 FROM PhieuTiepNhanVaSuaChua p "
+                } else if (!coDong(c, "SELECT 1 FROM TaiKhoan t WHERE t.maNV = ? AND t.trangThai = 1 "
+                        + "AND ((t.vaiTro = N'Chủ cửa hàng' AND t.tenDangNhap = ?) "
+                        + "OR (t.vaiTro = N'Kỹ thuật viên' AND EXISTS (SELECT 1 FROM PhieuTiepNhanVaSuaChua p "
                         + "JOIN ChiTietSuaChua_DichVu d ON d.maPhieuTNSC = p.maPhieuTNSC "
-                        + "JOIN TaiKhoan t ON t.maNV = d.maNV_KyThuat AND t.trangThai = 1 AND t.vaiTro = N'Kỹ thuật viên' "
-                        + "WHERE p.maPhieuTNSC = ? AND d.maNV_KyThuat = ? AND "
+                        + "WHERE p.maPhieuTNSC = ? AND d.maNV_KyThuat = t.maNV AND "
                         + "((d.maDichVu = 'DV0000' AND d.trangThaiTienDo = N'Đang sửa') "
                         + "OR (p.trangThai = N'Chờ báo giá' AND NOT EXISTS (SELECT 1 FROM ChiTietSuaChua_DichVu k "
-                        + "WHERE k.maPhieuTNSC = p.maPhieuTNSC AND k.maDichVu = 'DV0000')))", maPhieu, maKtv)) {
-                    throw new IllegalArgumentException("Chỉ KTV được phân công mới được đề xuất phụ tùng trong lúc kiểm tra "
-                            + "hoặc khi phiếu không có bước kiểm tra đang chờ lập báo giá.");
+                        + "WHERE k.maPhieuTNSC = p.maPhieuTNSC AND k.maDichVu = 'DV0000'))))))", maNV, tenDangNhap, maPhieu)) {
+                    throw new IllegalArgumentException("Chỉ chủ cửa hàng hoặc KTV được phân công đúng bước mới được đề xuất phụ tùng.");
                 }
                 if (soLuong < 0) {
                     throw new IllegalArgumentException("Số lượng phải từ 0 trở lên.");
