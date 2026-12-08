@@ -37,9 +37,6 @@ import entity.TrangThaiTienDo;
 import entity.TrangThaiYeuCauXuat;
 import entity.Xe;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -75,7 +72,6 @@ public class TestKho {
         kiemTraKhoaTienDo();
         kiemTraDemHomNay();
         kiemTraXoaNhanVien();
-        kiemTraCauHinh();
         kiemTraBanGiao();
         kiemTraThemDichVuPhieuXong();
         kiemTraSuaPhuTung();
@@ -341,21 +337,6 @@ public class TestKho {
         kiem("Xóa thất bại không ghi nhật ký", demNhatKy(NGUOI) == truoc);
     }
 
-    private static void kiemTraCauHinh() throws Exception {
-        File thuMuc = Files.createTempDirectory("autora").toFile();
-        File tep = new File(thuMuc, "database.properties");
-        try {
-            kiem("Thiếu tệp thì báo tên tệp", loiCauHinh(tep).contains("database.properties"));
-            Files.write(tep.toPath(), "url=jdbc:x\nuser=u\n".getBytes(StandardCharsets.UTF_8));
-            kiem("Thiếu giá trị thì báo tên khóa", loiCauHinh(tep).contains("password"));
-            Files.write(tep.toPath(), "url=jdbc:x\nuser=u\npassword=Mật!khẩu\n".getBytes(StandardCharsets.UTF_8));
-            kiem("Đọc đủ cấu hình", "Mật!khẩu".equals(ConnectDB.docCauHinh(tep).getProperty("password")));
-        } finally {
-            tep.delete();
-            thuMuc.delete();
-        }
-    }
-
     private static void kiemTraBanGiao() throws Exception {
         PhieuBanGiao_Dao dao = new PhieuBanGiao_Dao();
         kiem("Tất cả có phiếu đã và chưa bàn giao", coPhieu(dao.findDanhSach("", "Tất cả"), "PTNSC00001") && coPhieu(dao.findDanhSach("", "Tất cả"), "PTNSC00002"));
@@ -521,15 +502,6 @@ public class TestKho {
         p.setTrangThai(TrangThaiPhieu.CHO_KIEM_TRA);
         p.setUuTien(MucUuTien.THUONG);
         return p;
-    }
-
-    private static String loiCauHinh(File tep) {
-        try {
-            ConnectDB.docCauHinh(tep);
-            return "";
-        } catch (SQLException ex) {
-            return ex.getMessage();
-        }
     }
 
     private static String lap(String p) throws SQLException {

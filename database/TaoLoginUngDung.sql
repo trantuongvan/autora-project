@@ -1,5 +1,5 @@
 -- Chạy một lần trên mỗi máy chủ SQL Server bằng tài khoản quản trị, sau GaraAUTORA_Database.sql.
--- Đổi mật khẩu ở dòng DECLARE (đừng lưu mật khẩu thật vào git), rồi ghi cùng mật khẩu đó vào database.properties.
+-- Nếu dùng login này, đổi mật khẩu ở dòng DECLARE rồi cấu hình USER và PASSWORD trong ConnectDB.java.
 USE master;
 GO
 
