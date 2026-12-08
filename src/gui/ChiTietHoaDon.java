@@ -19,7 +19,9 @@ import java.awt.*;
 public class ChiTietHoaDon extends JPanel {
     private final JLabel lblTieuDe = new JLabel();
     private final JButton btnQuayLai = UIComponents.nutPhu("Quay lại");
-    private final JButton btnIn = UIComponents.nutChinh("In hóa đơn", UIConstants.PRIMARY);
+    private final JButton btnIn = UIComponents.nutPhu("Xuất PDF");
+    private final JButton btnInSapo = UIComponents.nutChinh("In SAPO G8", UIConstants.PRIMARY);
+    private final JLabel lblTrangThaiIn = UIComponents.label("", UIConstants.FONT_BODY, UIConstants.TEXT_MUTED);
 
     private final JLabel lblKhachHang = dongThongTin();
     private final JLabel lblSdt = dongThongTin();
@@ -106,9 +108,14 @@ public class ChiTietHoaDon extends JPanel {
         JPanel nut = UIComponents.trong(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         nut.add(btnQuayLai);
         nut.add(btnIn);
+        btnInSapo.setVisible(false);
+        nut.add(btnInSapo);
         JPanel dau = UIComponents.trong(new BorderLayout());
         dau.add(lblTieuDe, BorderLayout.CENTER);
         dau.add(nut, BorderLayout.EAST);
+        lblTrangThaiIn.setVisible(false);
+        lblTrangThaiIn.setHorizontalAlignment(SwingConstants.RIGHT);
+        dau.add(lblTrangThaiIn, BorderLayout.SOUTH);
         return dau;
     }
 
@@ -380,6 +387,12 @@ public class ChiTietHoaDon extends JPanel {
 
     public JButton getBtnQuayLai() { return btnQuayLai; }
     public JButton getBtnIn() { return btnIn; }
+    public JButton getBtnInSapo() { return btnInSapo; }
+
+    public void hienTrangThaiIn(String thongBao) {
+        lblTrangThaiIn.setText(thongBao);
+        lblTrangThaiIn.setVisible(thongBao != null);
+    }
     public JComboBox<KhuyenMai> getCboKhuyenMai() { return cboKhuyenMai; }
     public JComboBox<Thue> getCboThue() { return cboThue; }
     public JComboBox<HinhThucThanhToan> getCboHinhThuc() { return cboHinhThuc; }
