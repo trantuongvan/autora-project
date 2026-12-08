@@ -341,6 +341,9 @@ public class QLTienDoSuaChuaController {
     }
 
     private boolean duocDeXuatPhuTung(PhieuTiepNhanVaSuaChua phieu, ChiTietSuaChua_DichVu kiemTra) {
+        if (PhienDangNhap.getHienTai().getVaiTro() == VaiTro.CHU_CUA_HANG) {
+            return phieu.getTrangThai() != TrangThaiPhieu.DA_HUY;
+        }
         String maKtv = PhienDangNhap.maKyThuatVienDeLoc();
         if (maKtv.isEmpty()) {
             return false;

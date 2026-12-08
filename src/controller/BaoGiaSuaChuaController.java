@@ -114,8 +114,8 @@ final class BaoGiaSuaChuaController {
     /** Nội dung xác nhận sau khi lưu, hoặc null nếu người dùng đóng hộp thoại. */
     String deXuatPhuTung(Component cha, String maPhieu) throws SQLException {
         PhienDangNhap nd = PhienDangNhap.getHienTai();
-        if (nd.getVaiTro() != VaiTro.KY_THUAT_VIEN) {
-            throw new IllegalArgumentException("Chỉ kỹ thuật viên được đề xuất phụ tùng.");
+        if (nd.getVaiTro() != VaiTro.CHU_CUA_HANG && nd.getVaiTro() != VaiTro.KY_THUAT_VIEN) {
+            throw new IllegalArgumentException("Chỉ chủ cửa hàng hoặc kỹ thuật viên được đề xuất phụ tùng.");
         }
         List<PhuTung> ds = new PhuTung_Dao().findAll();
         JComboBox<PhuTung> chon = new JComboBox<>(ds.toArray(PhuTung[]::new));

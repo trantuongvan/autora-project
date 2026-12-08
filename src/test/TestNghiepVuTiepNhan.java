@@ -392,6 +392,11 @@ public class TestNghiepVuTiepNhan {
         bgDao.luuPhuTungDuKien(ma, "SKU_FLT01", 1, tho, "ktv01");
         bgDao.luuPhuTungDuKien(ma, "SKU_BRK01", 1, tho, "ktv01");
         bgDao.luuPhuTungDuKien(ma, "SKU_OIL01", 1, tho, "ktv01");
+        kiemTraNutDeXuatCuaChu(ma, true);
+        bgDao.luuPhuTungDuKien(ma, "SKU_SPK01", 1, "NV0001", "NV0001");
+        dung("Chủ cửa hàng đề xuất được khi KTV khác đang kiểm tra",
+                bgDao.docNhap(ma).stream().anyMatch(d -> d.phuTung() && "SKU_SPK01".equals(d.ma()) && d.soLuong() == 1)
+                && tonTaiNhatKy("Sửa phụ tùng dự kiến", ma, null, "SKU_SPK01: 1", "NV0001"));
         thuLoi("Lễ tân không có quyền đề xuất phụ tùng", () ->
                 bgDao.luuPhuTungDuKien(ma, "SKU_SPK01", 1, "NV0002", "NV0002"));
         thuLoi("Không được đề xuất phụ tùng khi thiếu người được giao", () ->
@@ -404,6 +409,11 @@ public class TestNghiepVuTiepNhan {
                 && !NghiepVuPhieu.capNhatKiemTra(ma, TrangThaiTienDo.DANG_SUA, tho, "ktv01")
                 && "Thay lọc dầu".equals(dao.findById(ma).getGhiChuKyThuat()));
         dung("Kiểm tra xong chuyển chờ báo giá", dao.findById(ma).getTrangThai() == TrangThaiPhieu.CHO_BAO_GIA);
+        kiemTraNutDeXuatCuaChu(ma, true);
+        bgDao.luuPhuTungDuKien(ma, "SKU_SPK01", 2, "NV0001", "NV0001");
+        dung("Chủ cửa hàng sửa được đề xuất sau khi kiểm tra xong",
+                bgDao.docNhap(ma).stream().anyMatch(d -> d.phuTung() && "SKU_SPK01".equals(d.ma()) && d.soLuong() == 2));
+        bgDao.luuPhuTungDuKien(ma, "SKU_SPK01", 0, "NV0001", "NV0001");
         String nguoiSua = chiTietDao.findByPhieu(ma).get(1).getKyThuatVien().getMaNV();
         thuLoi("Kiểm tra xong nhưng khách chưa chốt không được bắt đầu sửa", () -> NghiepVuPhieu.capNhatHangMuc(ma,
                 "DV0002", TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA, nguoiSua, "ktv01"));
@@ -493,6 +503,9 @@ public class TestNghiepVuTiepNhan {
                 && !dao.huy(ma, "NV0001"));
         thuLoi("Chốt xong không được bỏ phụ tùng", () ->
                 bgDao.boPhuTungBaoGia(ma, "SKU_FLT01", banMoi, "NV0002", "NV0002"));
+        kiemTraNutDeXuatCuaChu(ma, false);
+        thuLoi("Chủ cửa hàng không sửa đề xuất sau khi chốt báo giá", () ->
+                bgDao.luuPhuTungDuKien(ma, "SKU_FLT01", 2, "NV0001", "NV0001"));
         thuLoi("Chốt nhưng kho chưa xuất thì KTV không được bắt đầu", () ->
                 NghiepVuPhieu.capNhatHangMuc(ma, "DV0002", TrangThaiTienDo.DANG_SUA, TrangThaiTienDo.CHO_SUA,
                         nguoiSuaMoi, "ktv01"));
@@ -563,6 +576,23 @@ public class TestNghiepVuTiepNhan {
         dung("Chốt báo giá không phụ tùng thì chờ sửa và không gửi kho",
                 dao.findById(maKhongPhuTung).getTrangThai() == TrangThaiPhieu.CHO_SUA
                 && !ycDao.coYeuCauXuatKho(maKhongPhuTung));
+    }
+
+    private static void kiemTraNutDeXuatCuaChu(String maPhieu, boolean duocDeXuat) throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            PhienDangNhap phienCu = PhienDangNhap.getHienTai();
+            PhienDangNhap.batDau(new PhienDangNhap("NV0001", "NV0001", "Chủ cửa hàng", VaiTro.CHU_CUA_HANG));
+            try {
+                var view = new gui.QLTienDoSuaChua();
+                var controller = new controller.QLTienDoSuaChuaController(view);
+                controller.chonPhieuVaMoManHinh(maPhieu, false);
+                var nut = view.getBtnMoYeuCauPhuTung();
+                String nhan = duocDeXuat ? "Đề xuất phụ tùng" : "Xem yêu cầu xuất kho";
+                dung("Chủ cửa hàng thấy nút " + nhan + " được bật", nut.isEnabled() && nhan.equals(nut.getText()));
+            } finally {
+                PhienDangNhap.batDau(phienCu);
+            }
+        });
     }
 
     private static void kiemTraHienThiChoKho(String maPhieu, String maKtv, boolean choKho) throws Exception {
