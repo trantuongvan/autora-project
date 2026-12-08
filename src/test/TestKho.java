@@ -319,13 +319,13 @@ public class TestKho {
                 && 1 == so("SELECT COUNT(*) FROM NhanVien WHERE maNV = 'NV0001'"));
         kiem("Chủ cuối vẫn đăng nhập được", new DangNhap_Dao().xacThuc("NV0001", "123456") != null);
 
-        thucThi("INSERT INTO NhanVien (maNV, hoTen, soDienThoai, viTriLamViec) VALUES ('NVK01', N'Chủ thứ hai', '0999000101', N'Chủ cửa hàng')");
+        thucThi("INSERT INTO NhanVien (maNV, hoTen, soDienThoai) VALUES ('NVK01', N'Chủ thứ hai', '0999000101')");
         thucThi("INSERT INTO TaiKhoan (tenDangNhap, matKhau, vaiTro, trangThai, maNV) VALUES ('chu.kho', 'x', N'Chủ cửa hàng', 1, 'NVK01')");
         kiem("Có chủ khác thì xóa được nhân viên chủ", dao.delete("NVK01", NGUOI));
         kiem("Tài khoản bị xóa theo", 0 == so("SELECT COUNT(*) FROM TaiKhoan WHERE tenDangNhap = 'chu.kho'"));
         kiem("Ghi nhật ký xóa nhân viên", coNhatKy(NGUOI, "Xóa nhân viên", "NVK01"));
 
-        thucThi("INSERT INTO NhanVien (maNV, hoTen, soDienThoai, viTriLamViec) VALUES ('NVK02', N'Không tài khoản', '0999000102', N'Lễ tân')");
+        thucThi("INSERT INTO NhanVien (maNV, hoTen, soDienThoai) VALUES ('NVK02', N'Không tài khoản', '0999000102')");
         kiem("Xóa nhân viên không có tài khoản", dao.delete("NVK02", NGUOI));
         kiem("Xóa nhân viên không tồn tại", !dao.delete("NVK02", NGUOI));
 
@@ -664,7 +664,7 @@ public class TestKho {
         pt.setGiaNhap(1000);
         pt.setSoLuongTon(4);
         pt.setNguongCanhBao(5);
-        entity.NhanVien ktv = new entity.NhanVien("NV0005", "KTV", "0900000005", "Q1", entity.VaiTro.KY_THUAT_VIEN);
+        entity.NhanVien ktv = new entity.NhanVien("NV0005", "KTV", "0900000005", "Q1");
         entity.NangSuatKTV ns = new entity.NangSuatKTV(ktv, 1, 1, 3, 0);
         entity.DuLieuThongKe d = new entity.DuLieuThongKe(
                 java.util.Arrays.asList(new entity.DoanhThuNgay(ngay, 1, 100, 300, 0, 0, 400)), 500,

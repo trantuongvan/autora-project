@@ -11,7 +11,6 @@ public class NhanVien {
     private String hoTen;
     private String soDienThoai;
     private String diaChi;
-    private VaiTro viTriLamViec;
     private TaiKhoan taiKhoan;
     private CaLamViec caLamViec;
     private List<KyNang> danhSachKyNang = new ArrayList<>();
@@ -23,12 +22,11 @@ public class NhanVien {
         setMaNV(maNV);
     }
 
-    public NhanVien(String maNV, String hoTen, String soDienThoai, String diaChi, VaiTro viTriLamViec) {
+    public NhanVien(String maNV, String hoTen, String soDienThoai, String diaChi) {
         setMaNV(maNV);
         setHoTen(hoTen);
         setSoDienThoai(soDienThoai);
         setDiaChi(diaChi);
-        setViTriLamViec(viTriLamViec);
     }
 
     public String getMaNV() {
@@ -71,17 +69,6 @@ public class NhanVien {
 
     public void setDiaChi(String diaChi) {
         this.diaChi = diaChi == null ? "" : diaChi.trim();
-    }
-
-    public VaiTro getViTriLamViec() {
-        return viTriLamViec;
-    }
-
-    public void setViTriLamViec(VaiTro viTriLamViec) {
-        if (viTriLamViec == null) {
-            throw new IllegalArgumentException("Vị trí làm việc không được để trống.");
-        }
-        this.viTriLamViec = viTriLamViec;
     }
 
     /** Null khi nhân viên chưa có tài khoản. */

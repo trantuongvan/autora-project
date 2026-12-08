@@ -6,12 +6,15 @@ import entity.CaLamViec;
 import entity.DichVu;
 import entity.KyNang;
 import entity.NhanVien;
+import entity.TaiKhoan;
 import util.PhienDangNhap;
 import entity.VaiTro;
 import gui.QLNhanVien;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.SQLException;
@@ -19,12 +22,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Điều phối CRUD nhân viên, tìm kiếm và lọc theo vị trí. */
+/** Điều phối CRUD nhân viên, tìm kiếm và lọc theo vai trò tài khoản. */
 public class QLNhanVienController {
 
     private final QLNhanVien view;
     private final NhanVien_Dao dao = new NhanVien_Dao();
-    private List<DichVu> dichVu = new ArrayList<>();
+    private List<DichVu> dichVu;
+    private boolean kyNangDaTai;
     private final String tenDangNhap;
     private String selectedId;
     private int loadVersion;
@@ -39,19 +43,17 @@ public class QLNhanVienController {
         this.view = view;
         this.tenDangNhap = tenDangNhap == null || tenDangNhap.trim().isEmpty()
                 ? "system" : tenDangNhap.trim();
-        taiDanhMuc();
+        taiDanhSachCa();
         initController();
-        util.UIComponents.tuTaiLai(this::load, view.getTxtTimKiem(), view.getCboLocViTri());
+        util.UIComponents.tuTaiLai(this::load, view.getTxtTimKiem(), view.getCboLocVaiTro());
         load();
     }
 
-    private void taiDanhMuc() {
+    private void taiDanhSachCa() {
         try {
             view.napDanhSachCa(dao.findAllCa());
-            dichVu = new DichVu_Dao().findAll();
-            view.napDichVuKyNang(dichVu);
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(view, "Không thể tải ca làm việc và dịch vụ.\n" + ex.getMessage(),
+            JOptionPane.showMessageDialog(view, "Không thể tải ca làm việc.\n" + ex.getMessage(),
                     "Lỗi dữ liệu", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -62,6 +64,19 @@ public class QLNhanVienController {
     }
 
     private void initController() {
+        view.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                load();
+                String maNV = view.getTxtMaNV().getText();
+                if (!maNV.isEmpty()) {
+                    NhanVien employee = find(maNV);
+                    if (laKyThuatVien(employee) != view.dangHienBangKyNang()) {
+                        hienKyNang(employee);
+                    }
+                }
+            }
+        });
         view.getTxtTimKiem().addActionListener(e -> load());
         view.getBtnTaiDuLieu().addActionListener(e -> load());
         view.getBtnLuu().addActionListener(e -> save());
@@ -104,12 +119,12 @@ public class QLNhanVienController {
         util.UIComponents.goiYChuaTai(view.getTblDanhSach(), false);
         final int version = ++loadVersion;
         final String keyword = view.getTxtTimKiem().getText();
-        final Object chonViTri = view.getCboLocViTri().getSelectedItem();
-        final VaiTro position = chonViTri instanceof VaiTro ? (VaiTro) chonViTri : null;
+        final Object chonVaiTro = view.getCboLocVaiTro().getSelectedItem();
+        final VaiTro vaiTro = chonVaiTro instanceof VaiTro ? (VaiTro) chonVaiTro : null;
         new SwingWorker<List<NhanVien>, Void>() {
             @Override
             protected List<NhanVien> doInBackground() throws Exception {
-                return dao.search(keyword, position);
+                return dao.search(keyword, vaiTro);
             }
 
             @Override
@@ -121,10 +136,11 @@ public class QLNhanVienController {
                     List<NhanVien> employees = get();
                     ArrayList<Object[]> rows = new ArrayList<>();
                     for (NhanVien employee : employees) {
+                        TaiKhoan taiKhoan = employee.getTaiKhoan();
                         rows.add(new Object[]{
                                 employee.getMaNV(), employee.getHoTen(), employee.getSoDienThoai(),
-                                employee.getDiaChi(), employee.getViTriLamViec(),
-                                employee.getTaiKhoan() == null ? "—" : employee.getTaiKhoan().getTenDangNhap(), ""
+                                employee.getDiaChi(), taiKhoan == null ? "—" : taiKhoan.getVaiTro(),
+                                taiKhoan == null ? "—" : taiKhoan.getTenDangNhap(), ""
                         });
                     }
                     view.setDanhSach(rows);
@@ -167,29 +183,46 @@ public class QLNhanVienController {
         NhanVien employee = find(selectedId);
         if (employee != null) {
             view.dienForm(employee);
-            dienKyNang(selectedId);
+            hienKyNang(employee);
             view.setCheDoSua(true);
         }
     }
 
-    private void dienKyNang(String maNV) {
+    private static boolean laKyThuatVien(NhanVien employee) {
+        return employee != null && employee.getTaiKhoan() != null
+                && employee.getTaiKhoan().getVaiTro() == VaiTro.KY_THUAT_VIEN;
+    }
+
+    private void hienKyNang(NhanVien employee) {
+        boolean hien = laKyThuatVien(employee);
+        view.hienBangKyNang(hien);
+        kyNangDaTai = false;
+        view.hienLoiCa(null);
+        view.hienLoiKyNang(null);
+        if (!hien) {
+            return;
+        }
+        view.getTblKyNang().setEnabled(false);
         try {
-            view.hienLoiCa(null);
-            view.hienLoiKyNang(null);
+            if (dichVu == null) {
+                dichVu = new DichVu_Dao().findAll();
+                view.napDichVuKyNang(dichVu);
+            }
             javax.swing.table.DefaultTableModel model = view.getKyNangModel();
             for (int i = 0; i < model.getRowCount(); i++) {
                 model.setValueAt(false, i, 0);
             }
-            for (KyNang kyNang : dao.findKyNang(maNV)) {
+            for (KyNang kyNang : dao.findKyNang(employee.getMaNV())) {
                 for (int i = 0; i < dichVu.size(); i++) {
                     if (dichVu.get(i).equals(kyNang.getDichVu())) {
                         model.setValueAt(true, i, 0);
                     }
                 }
             }
+            kyNangDaTai = true;
+            view.getTblKyNang().setEnabled(true);
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(view, "Không thể tải kỹ năng: " + ex.getMessage(),
-                    "Lỗi dữ liệu", JOptionPane.ERROR_MESSAGE);
+            view.hienLoiKyNang("Không thể tải kỹ năng. Chọn lại nhân viên để tải lại.");
         }
     }
 
@@ -232,18 +265,13 @@ public class QLNhanVienController {
                     id,
                     view.getTxtHoTen().getText(),
                     phone,
-                    view.getTxtDiaChi().getText(),
-                    (VaiTro) view.getCboViTri().getSelectedItem());
+                    view.getTxtDiaChi().getText());
             Object chonCa = view.getCboCa().getSelectedItem();
             employee.setCaLamViec(chonCa instanceof CaLamViec ? (CaLamViec) chonCa : null);
             view.hienLoiCa(null);
-            view.hienLoiKyNang(null);
-            // Đổi khỏi Kỹ thuật viên thì không ghi kỹ năng nào, nên các dòng cũ bị xóa theo.
-            if (employee.getViTriLamViec() == VaiTro.KY_THUAT_VIEN) {
+            boolean capNhatKyNang = editing && view.dangHienBangKyNang() && kyNangDaTai;
+            if (capNhatKyNang) {
                 List<KyNang> kyNang = docKyNang(employee);
-                if (kyNang == null) {
-                    return;
-                }
                 if (!kyNang.isEmpty() && employee.getCaLamViec() == null) {
                     view.hienLoiCa("Kỹ thuật viên có kỹ năng phải được xếp ca làm việc.");
                     return;
@@ -251,7 +279,7 @@ public class QLNhanVienController {
                 employee.setDanhSachKyNang(kyNang);
             }
             boolean saved = editing
-                    ? dao.update(employee, tenDangNhap)
+                    ? dao.update(employee, tenDangNhap, capNhatKyNang)
                     : dao.insert(employee, tenDangNhap);
             if (!saved) {
                 throw new SQLException("Không tìm thấy nhân viên để cập nhật.");

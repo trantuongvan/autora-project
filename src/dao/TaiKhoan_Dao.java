@@ -27,7 +27,7 @@ public class TaiKhoan_Dao {
     /** vaiTro null và trangThai null nghĩa là không lọc theo tiêu chí đó. */
     public List<TaiKhoan> search(String tuKhoa, VaiTro vaiTro, Boolean trangThai) throws SQLException {
         String key = tuKhoa == null ? "" : tuKhoa.trim();
-        String sql = "SELECT t.tenDangNhap, t.vaiTro, t.trangThai, t.maNV, n.hoTen, n.soDienThoai, n.diaChi, n.viTriLamViec "
+        String sql = "SELECT t.tenDangNhap, t.vaiTro, t.trangThai, t.maNV, n.hoTen, n.soDienThoai, n.diaChi "
                 + "FROM TaiKhoan t JOIN NhanVien n ON n.maNV = t.maNV "
                 + "WHERE (? = N'' OR t.tenDangNhap LIKE ? OR n.hoTen LIKE ? OR t.maNV LIKE ? OR t.vaiTro LIKE ?) "
                 + "AND (? = N'' OR t.vaiTro = ?) "
@@ -45,8 +45,7 @@ public class TaiKhoan_Dao {
             statement.setString(7, chuoiVaiTro);
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
-                    NhanVien nhanVien = new NhanVien(rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7),
-                            VaiTro.fromDb(rs.getString(8)));
+                    NhanVien nhanVien = new NhanVien(rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7));
                     TaiKhoan taiKhoan = new TaiKhoan(rs.getString(1), VaiTro.fromDb(rs.getString(2)), rs.getBoolean(3),
                             nhanVien);
                     nhanVien.setTaiKhoan(taiKhoan);
@@ -58,15 +57,14 @@ public class TaiKhoan_Dao {
     }
 
     public List<NhanVien> nhanVienChuaCoTaiKhoan() throws SQLException {
-        String sql = "SELECT n.maNV, n.hoTen, n.soDienThoai, n.diaChi, n.viTriLamViec FROM NhanVien n "
+        String sql = "SELECT n.maNV, n.hoTen, n.soDienThoai, n.diaChi FROM NhanVien n "
                 + "WHERE NOT EXISTS (SELECT 1 FROM TaiKhoan t WHERE t.maNV = n.maNV) ORDER BY n.maNV";
         List<NhanVien> ketQua = new ArrayList<>();
         try (Connection connection = ConnectDB.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql);
                 ResultSet rs = statement.executeQuery()) {
             while (rs.next()) {
-                ketQua.add(new NhanVien(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        VaiTro.fromDb(rs.getString(5))));
+                ketQua.add(new NhanVien(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
             }
         }
         return ketQua;
@@ -201,7 +199,7 @@ public class TaiKhoan_Dao {
     }
 
     private int demChuDangHoatDong(Connection connection) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM TaiKhoan WHERE vaiTro = ? AND trangThai = 1";
+        String sql = "SELECT COUNT(*) FROM TaiKhoan WITH (UPDLOCK, HOLDLOCK) WHERE vaiTro = ? AND trangThai = 1";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, VaiTro.CHU_CUA_HANG.getText());
             try (ResultSet rs = statement.executeQuery()) {

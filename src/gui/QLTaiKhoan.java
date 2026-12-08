@@ -81,9 +81,6 @@ public class QLTaiKhoan extends JPanel {
     private final JTable tblDanhSach = new JTable(tableModel);
     private final JTable tblPhanQuyen = new JTable(UIComponents.modelKhongSua(
             "Chức năng", "<html>Chủ cửa<br>hàng</html>", "Lễ tân", "<html>Kỹ thuật<br>viên</html>", "Thủ kho"));
-    private final DefaultTableModel nhatKyModel = UIComponents.modelKhongSua(
-            "<html>Tài<br>khoản</html>", "Thời gian", "Thao tác", "Trước → Sau");
-    private final JTable tblNhatKy = new JTable(nhatKyModel);
 
     public QLTaiKhoan() {
         setLayout(new BorderLayout());
@@ -99,7 +96,6 @@ public class QLTaiKhoan extends JPanel {
         cotTrai.ketThuc();
         CotDoc cotPhai = new CotDoc();
         cotPhai.them(taoThePhanQuyen(), 0);
-        cotPhai.them(taoTheNhatKy(), 16);
         cotPhai.ketThuc();
         JPanel haiCot = UIComponents.trong(new GridLayout(1, 2, 16, 0));
         haiCot.add(cotTrai);
@@ -240,16 +236,6 @@ public class QLTaiKhoan extends JPanel {
         return bocThe(than);
     }
 
-    private JPanel taoTheNhatKy() {
-        UIComponents.styleTable(tblNhatKy);
-        tblNhatKy.setRowHeight(58);
-        UIComponents.datDoRong(tblNhatKy, 70, 90, 180, 180);
-        CotDoc than = new CotDoc();
-        than.them(UIComponents.label("Nhật ký hoạt động", UIConstants.FONT_SECTION_TITLE, UIConstants.TEXT_DARK), 0);
-        than.them(UIComponents.cuonBang(tblNhatKy), 10);
-        return bocThe(than);
-    }
-
     private static JPanel bocThe(JComponent than) {
         RoundedPanel the = UIComponents.card();
         the.setLayout(new BorderLayout());
@@ -271,19 +257,11 @@ public class QLTaiKhoan extends JPanel {
         revalidate();
     }
 
-    public void setNhatKy(List<Object[]> dong) {
-        nhatKyModel.setRowCount(0);
-        for (Object[] r : dong) {
-            nhatKyModel.addRow(r);
-        }
-        UIComponents.canChieuCaoBang(tblNhatKy, 2, 8);
-        revalidate();
-    }
-
     public void xoaLoi() {
         UIComponents.setError(cboNhanVien, false);
         UIComponents.setError(txtTenDangNhap, false);
         UIComponents.setError(pwdMatKhau, false);
+        UIComponents.setError(cboVaiTro, false);
         for (JLabel l : new JLabel[] {lblLoiNhanVien, lblLoiTenDangNhap, lblLoiMatKhau, lblLoiChung}) {
             UIComponents.showError(l, null);
         }
@@ -312,6 +290,5 @@ public class QLTaiKhoan extends JPanel {
     public JComboBox<Object> getCboLocVaiTro() { return cboLocVaiTro; }
     public JComboBox<String> getCboLocTrangThai() { return cboLocTrangThai; }
     public JTable getTblDanhSach() { return tblDanhSach; }
-    public JTable getTblNhatKy() { return tblNhatKy; }
     public JButton getBtnTaiDuLieu() { return btnTaiDuLieu; }
 }
