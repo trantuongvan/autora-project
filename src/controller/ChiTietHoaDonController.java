@@ -20,6 +20,7 @@ import entity.TrangThaiPhieu;
 import entity.Xe;
 import gui.ChiTietHoaDon;
 import util.FormatUtil;
+import util.InHoaDonSapoG8;
 import util.PdfExporter;
 import util.VietQRUtil;
 
@@ -38,6 +39,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 
 /** Điều phối trang hóa đơn. Có maHD là xem hóa đơn; không có là lập hóa đơn cho maPhieu. */
 public class ChiTietHoaDonController {
@@ -58,6 +60,7 @@ public class ChiTietHoaDonController {
     private double tongHienTai;
     private String maQr;
     private int phienBanQr;
+    private boolean daGuiBanInSapo;
 
     public ChiTietHoaDonController(ChiTietHoaDon view, String maHD, String maPhieu, DieuHuongHoaDon dieuHuong) {
         this.view = view;
@@ -170,8 +173,50 @@ public class ChiTietHoaDonController {
         if (hoaDon == null) {
             hienCheDoLap(d);
         } else {
+            view.getBtnInSapo().setVisible(true);
+            view.getBtnInSapo().addActionListener(e -> inSapo(d));
             hienCheDoXem();
         }
+    }
+
+    private void inSapo(DuLieu d) {
+        JButton nutIn = view.getBtnInSapo();
+        if (daGuiBanInSapo) {
+            daGuiBanInSapo = false;
+            nutIn.setText("In SAPO G8");
+            view.hienTrangThaiIn(null);
+            return;
+        }
+        nutIn.setEnabled(false);
+        view.hienTrangThaiIn("Đang gửi một bản đến SAPO G8…");
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws IOException {
+                InHoaDonSapoG8.in(d.hoaDon, d.phieu, d.dichVu, d.phuTung);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    daGuiBanInSapo = true;
+                    nutIn.setText("Đã lấy bản in");
+                    view.hienTrangThaiIn("Đã gửi 1 bản. Lấy giấy rồi bấm xác nhận nếu muốn in lại.");
+                } catch (ExecutionException ex) {
+                    view.hienTrangThaiIn("Kiểm tra hàng đợi và khe ra giấy trước khi thử lại.");
+                    JOptionPane.showMessageDialog(view, ex.getCause().getMessage(),
+                            "Lỗi in SAPO G8", JOptionPane.ERROR_MESSAGE);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    view.hienTrangThaiIn("Chưa xác nhận được lệnh in. Kiểm tra hàng đợi trước khi thử lại.");
+                } finally {
+                    Timer doi = new Timer(1200, e -> nutIn.setEnabled(true));
+                    doi.setRepeats(false);
+                    doi.start();
+                }
+            }
+        }.execute();
     }
 
     private static String rong(String s) {
